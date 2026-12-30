@@ -7,6 +7,7 @@ import {
   inside,
   onSite,
   lengthOf,
+  pointRoute,
   route,
 } from "../packages/world/navigation.ts";
 import layout from "../packages/world/layout.json" with { type: "json" };
@@ -24,9 +25,29 @@ test("all destinations are reachable by collision-free paths", () => {
       }
     }
 });
+test("free walks use open ground and detour around buildings without changing the graph", () => {
+  const map = structuredClone(layout);
+  const blocks = colliders(layout);
+  assert.deepEqual(pointRoute(map, layout.spawn, [1, 65]), [layout.spawn, [1, 65]]);
+  for (const goal of [
+    [0, 59],
+    [0, 78],
+    [NaN, 2],
+    [-49, -76],
+    [Infinity, 0],
+  ])
+    assert.deepEqual(pointRoute(map, layout.spawn, goal), []);
+  const goal = [1, 52];
+  const path = pointRoute(map, layout.spawn, goal);
+  assert.ok(path.length >= 3);
+  assert.deepEqual(path[0], layout.spawn);
+  assert.deepEqual(path.at(-1), goal);
+  for (let i = 1; i < path.length; i++) assert.ok(clear(path[i - 1], path[i], blocks, 0.26));
+  assert.deepEqual(map, layout);
+});
 test("A* chooses the short path and rejects unknown stops", () => {
   assert.equal(lengthOf(route(layout, layout.spawn, "entrance")), 2.5);
-  assert.equal(lengthOf(route(layout, layout.spawn, "maya")), 7);
+  assert.equal(lengthOf(route(layout, layout.spawn, "ronie")), 7);
   assert.deepEqual(route(layout, layout.spawn, "missing"), []);
 });
 test("entrance, street and landmark centers stay registered to the plan", () => {
@@ -91,4 +112,15 @@ test("grazing the safety margin permits retreat but never a path through the bui
   const blocks = [[0, 0, 4, 4]];
   assert.ok(clear([2.2, 2.2], [3, 3], blocks, 0.26, true));
   assert.ok(!clear([2.2, 2.2], [-3, -3], blocks, 0.26, true));
+});
+test("each of the seven guides has an introduction, a distinct meeting point and a tour stop", () => {
+  const people = layout.guides.map((g) => content.places.find((p) => p.id === g.id));
+  assert.deepEqual(
+    people.map((p) => p.name),
+    ["Ronie", "Ace", "Alexander", "Shane", "Mj Luis", "Cloed", "Kenn"],
+  );
+  assert.equal(new Set(layout.guides.map((g) => String(g.at))).size, 7);
+  const mission = content.missions.find((m) => m.id === "meet");
+  assert.deepEqual(new Set(mission.steps), new Set(people.map((p) => p.id)));
+  for (const p of people) assert.ok(p.description.includes(p.name));
 });

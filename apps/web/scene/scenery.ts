@@ -2,21 +2,13 @@ import * as T from "three";
 import layout from "@world/layout.json";
 
 import { palms, trees, benches, posts } from "./obstacles";
-export function paint(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  draw(canvas.getContext("2d")!);
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
+import { paint, roof } from "./materials";
+import { entrance, frontage } from "./entrance";
 function randomStream() {
   let seed = 15921;
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
 }
-export function makeCampus(low: boolean) {
+export function makeCampus(low: boolean, seal: T.Texture) {
   const world = new T.Group(),
     rand = randomStream();
   // One instanced draw per primitive, with per-instance transforms and colors.
@@ -181,7 +173,9 @@ export function makeCampus(low: boolean) {
       );
     return labels.get(label)!;
   }
-  for (const b of layout.buildings) {
+  world.add(entrance(seal, false));
+  for (const [index, b] of layout.buildings.entries()) {
+    if (frontage(b.id)) continue;
     const [x, z, bw, bd] = b.rect;
     frame(x, 0, z, (b.face * Math.PI) / 2);
     const side = Math.abs(b.face) === 1,
@@ -202,7 +196,8 @@ export function makeCampus(low: boolean) {
       box(dark, 0, 0.88, 0, w + 0.06, 0.12, d + 0.08);
       box(trim, 0, 2.22, 0.1, w - 0.22, 2.87, 1.13);
       box(gold, 0, 3.69, 0.1, w - 0.16, 0.09, 1.2);
-      sign(wordmark, 0, 2.72, 0.69, w - 1.2, 1.94);
+      sign(seal, -2.27, 2.54, 0.69, 2.08, 2.08);
+      sign(wordmark, 1.1, 2.54, 0.69, w - 3.24, 1.41);
       box(dark, 0, 0.53, f, 6.35, 0.52, 0.06);
       sign(lettering("←  Student Center  →"), 0, 0.53, f + 0.04, 6.2, 0.52);
       for (let i = 0; i < 43; i++) {
@@ -218,7 +213,6 @@ export function makeCampus(low: boolean) {
     box("#b5b3a4", 0, 0.14, 0, w, 0.28, d);
     box(trim, 0, 0.38, 0, w + 0.01, 0.24, d + 0.01);
     const depth = large ? 0.64 : 0.27;
-    const canopy = shop ? "#437d65" : trim;
     for (const dir of [-1, 1]) {
       if (dir === -1 && !large && b.floors === 1) continue;
       const bays = Math.max(1, Math.round(w / (shop ? 3.1 : 2.65)));
@@ -278,12 +272,12 @@ export function makeCampus(low: boolean) {
           box(trim, px, 0.55, dir * (f + 0.13), 0.3, 1.1, 0.29);
         }
     }
-    box(canopy, 0, H + 0.12, 0, w + 0.22, 0.27, d + 0.35);
-    box(gold, 0, H + 0.28, 0, w + 0.23, 0.067, d + 0.36);
+    box(roof.edge, 0, H + 0.12, 0, w + 0.22, 0.27, d + 0.35);
+    box(roof.flat, 0, H + 0.28, 0, w + 0.23, 0.067, d + 0.36);
     if (!service && !shop)
       add(
         "roof",
-        large ? "#1b7f61" : "#449270",
+        roof.panel(index),
         0,
         H + 0.32 + (large ? 0.55 : 0.27),
         0,
@@ -329,12 +323,8 @@ export function makeCampus(low: boolean) {
     ctx.fillStyle = "#faf7cd";
     ctx.font = "900 66px Arial";
     ctx.textAlign = "center";
-    for (let i = 0; i < 4; i++) ctx.fillText("SNSU"[i], 128, 137 + 78 * i);
-    ctx.strokeStyle = "#ffda50";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.arc(128, 48, 22, 0, Math.PI * 2);
-    ctx.stroke();
+    for (let i = 0; i < 4; i++) ctx.fillText("SNSU"[i], 128, 186 + 68 * i);
+    ctx.drawImage(seal.image as HTMLImageElement, 59, 2, 138, 138);
   });
   for (const [x, z] of posts) {
     const s = Math.sign(x),
@@ -571,6 +561,12 @@ export function makeCampus(low: boolean) {
   }
   // A high cloud bank beyond the frontage, visible from the entry path.
   for (const [x, y, r] of [
+    [38, 43, 10],
+    [22, 42, 7],
+    [50, 44, 8],
+    [-17, 45, 12],
+    [-33, 44, 10],
+    [11, 43, 7],
     [-23, 17, 6],
     [-17, 20, 7],
     [-9, 15, 4],
@@ -661,7 +657,7 @@ export function disposeTree(root: T.Object3D) {
     if (o instanceof T.Mesh) {
       resources.add(o.geometry);
       resources.add(o.material);
-      if (o.material.map) resources.add(o.material.map);
+      if (o.material.map && !o.material.map.userData.shared) resources.add(o.material.map);
       if (o instanceof T.InstancedMesh) resources.add(o);
     }
   });

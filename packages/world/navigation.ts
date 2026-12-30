@@ -144,6 +144,48 @@ export function route(map: Layout, from: Point, id: string): Point[] {
   }
   return [];
 }
+// Use a temporary goal so free walking never changes the shared campus graph.
+export function pointRoute(map: Layout, from: Point, goal: Point): Point[] {
+  const [left, top, right, bottom] = map.bounds;
+  const blocks = colliders(map);
+  if (
+    !onSite(map, from) ||
+    !onSite(map, goal) ||
+    goal[0] < left + 0.4 ||
+    goal[0] > right - 0.4 ||
+    goal[1] < top + 0.4 ||
+    goal[1] > bottom - 0.4 ||
+    blocks.some((b) => inside(from, b) || inside(goal, b, 0.3))
+  )
+    return [];
+  if (clear(from, goal, blocks, 0.29, true)) return [from, goal];
+
+  const index = map.nodes.length;
+  const links = map.nodes.flatMap((node, i) =>
+    clear(goal, node, blocks, 0.29) ? [[i, index]] : [],
+  );
+  if (!links.length) return [];
+  const path = route(
+    {
+      ...map,
+      nodes: [...map.nodes, goal],
+      edges: [...map.edges, ...links],
+      targets: { point: index },
+    },
+    from,
+    "point",
+  );
+  // Skip graph turns wherever the next stretch of ground is clear.
+  const result: Point[] = [];
+  for (let i = 0; i < path.length; ) {
+    const p = path[i];
+    result.push(p);
+    let j = path.length - 1;
+    while (j > i + 1 && !clear(p, path[j], blocks, 0.29, true)) j--;
+    i = Math.max(i + 1, j);
+  }
+  return result;
+}
 export function lengthOf(path: Point[]) {
   return path.slice(1).reduce((d, p, i) => d + distance(p, path[i]), 0);
 }

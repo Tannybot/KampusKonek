@@ -218,7 +218,20 @@ line([359, 187], [354, 149], [345, 105]);
 line([49, 302], [8, 302], [8, 384], [14, 384], [14, 518]);
 line([63, 193], [10, 193], [10, 12], [18, 12]);
 stop("entrance", 202, 605);
-guide("maya", 194, 575);
+guide("ronie", 194, 575);
+// Short spurs keep the seven guides beside the main walking routes.
+line([74, 474], [77, 468]);
+guide("bob", 77, 468);
+line([262, 474], [267, 466]);
+guide("alexander", 267, 466);
+line([184, 302], [171, 308]);
+guide("shane", 171, 308);
+col(255, 353, 362);
+guide("mj-luis", 255, 362);
+line([49, 302], [43, 307]);
+guide("cloed", 43, 307);
+line([130, 193], [137, 202]);
+guide("kenn", 137, 202);
 stop("student-west", 116, 559);
 stop("student-east", 276, 559);
 stop("registrar", 286, 474);
@@ -234,8 +247,7 @@ stop("office", 68, 353);
 stop("conference", 218, 437);
 stop("stock", 180, 437);
 stop("exit", 371, 353);
-col(255, 353, 362);
-guide("nico", 255, 362);
+
 stop("canteen", 49, 302);
 stop("hm", 111, 302);
 stop("bsc", 151, 254);
@@ -262,7 +274,7 @@ function props(size, points) {
 const layout = {
   id: "snsu-main-plan-v1",
   verified: false,
-  contentId: 2,
+  contentId: 3,
   source: {
     width: 411,
     height: 614,

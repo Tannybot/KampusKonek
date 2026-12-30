@@ -1,0 +1,104 @@
+import { test, expect } from "@playwright/test";
+const roster = ["Shane", "Ronie", "Kenn", "Cloed", "Ace", "Mj Luis", "Alexander"];
+
+test("offline 2D map, search and introductions show the same guide portraits", async ({ page }) => {
+  await page.route("**/campus-api/**", (route) => route.abort());
+  await page.goto("/?view=2d");
+  await page.getByRole("button", { name: "Enter campus" }).click({ timeout: 30000 });
+  await expect(page.locator(".flat-view .map-pin image")).toHaveCount(7);
+  const ace = page.getByRole("button", { name: "Ace", exact: true });
+  await expect(ace.locator("image")).toHaveAttribute("href", "/guides/ace.webp");
+  await page.getByLabel("Search campus").click();
+  await page.getByRole("textbox").fill("Ace");
+  const row = page.locator(".listing .row").filter({ hasText: "Computer labs" });
+  await expect(row.locator("img")).toHaveAttribute("src", "/guides/ace.webp");
+  await row.click();
+  await expect(page.locator(".greeting")).toContainText("I’m Ace");
+  await expect(page.locator(".details img")).toHaveAttribute("src", "/guides/ace.webp");
+});
+
+test("Map and Aerial can navigate, inspect labels, zoom, orbit and start Walk", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter campus" }).click({ timeout: 30000 });
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  const atlas = page.locator(".atlas");
+  await expect(btn("Map")).toHaveAttribute("aria-pressed", "true", { timeout: 30000 });
+  await expect(btn("College Library")).toBeVisible();
+  await btn("Show labels").click();
+  await expect(btn("College Library")).toBeHidden();
+  await btn("Show labels").click();
+  await btn("College Library").click();
+  await expect(page.getByRole("dialog")).toContainText("Learning resources");
+  await btn("Navigate").click();
+  await expect(page.locator(".atlas-route")).toContainText("College Library");
+  await btn("Aerial").click();
+  await expect(atlas).toHaveClass(/aerial/);
+  await expect(atlas).toHaveAttribute("data-tilt", "0.58");
+  await page.mouse.move(560, 380);
+  await page.mouse.down();
+  await page.mouse.move(715, 455, { steps: 10 });
+  await page.mouse.up();
+  await expect(atlas).not.toHaveAttribute("data-tilt", "0.58");
+  await btn("Align to plan").click();
+  await expect(atlas).toHaveAttribute("data-yaw", "0.00");
+  await btn("Zoom in").click();
+  await expect(atlas).toHaveAttribute("data-zoom", "1.41");
+  await btn("Fit campus").click();
+  await expect(atlas).toHaveAttribute("data-zoom", "0.72");
+  await btn("Auto walk").click();
+  await expect(page.locator(".walking-ui .route")).toContainText("College Library", {
+    timeout: 30000,
+  });
+  await btn("Pause walk").click();
+  await btn("Map").click();
+  await expect(page.locator(".atlas-route")).toBeVisible();
+  await btn("Cancel route").click();
+  await expect(page.locator(".atlas-route")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+test("phone introductions, map focus and first meeting", async ({ browser }) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await ctx.newPage();
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter campus" }).click({ timeout: 30000 });
+  await btn("Meet the guides").tap();
+  await expect(page.locator(".guide-row")).toHaveCount(7);
+  for (const [index, name] of roster.entries()) {
+    const row = page.locator(".guide-row").nth(index);
+    const src = "/guides/" + name.toLowerCase().replace(" ", "-") + ".webp";
+    await expect(row).toContainText(name);
+    await expect(row.locator("img")).toHaveAttribute("src", src);
+    await row.tap();
+    const portrait = page.locator(".details .portrait");
+    await expect(portrait).toHaveAttribute("src", src);
+    await expect
+      .poll(() => portrait.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+      .toBe(366);
+    await expect(page.locator(".greeting")).toContainText(name);
+    await btn("Back").tap();
+  }
+  await page.locator(".guide-row").filter({ hasText: "Mj Luis" }).tap();
+  await btn("Show on map").tap();
+  await expect(btn("Mj Luis")).toBeVisible();
+  await expect(btn("Mj Luis").locator("img")).toHaveAttribute("src", "/guides/mj-luis.webp");
+  await expect(page.locator(".atlas")).toHaveAttribute("data-zoom", "3.90");
+  await btn("Meet the guides").tap();
+  await btn("Start the guide tour").tap();
+  await expect(page.locator(".greeting")).toContainText("Ronie");
+  await btn("Walk here").tap();
+  await expect(page.locator(".walking-ui .meter")).toContainText("1/7", { timeout: 30000 });
+  await btn("Keep exploring").tap();
+  await btn("Map").tap();
+  await btn("Meet the guides").tap();
+  await expect(page.locator(".meet-progress")).toContainText("1 / 7");
+  await ctx.close();
+});

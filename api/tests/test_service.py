@@ -23,7 +23,7 @@ def test_route(client):
     assert res.json()["path"][-1] == [-4.5, -1.5]
     for p in ([700, 1], [-4, -20], [49, -70]):
         assert (
-            client.post("/route", json={"origin": p, "destination": "maya"}).status_code
+            client.post("/route", json={"origin": p, "destination": "ronie"}).status_code
             == 422
         )
     assert (

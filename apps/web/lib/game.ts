@@ -1,14 +1,18 @@
 import { create } from "zustand";
+import { validCharacter, type Character } from "./character";
 import layout from "@world/layout.json";
 import seed from "@world/content.json";
 import articles from "@world/handbook.json";
-import { clear, distance, route, type Point } from "@world/navigation";
+import { clear, distance, pointRoute, route, type Point } from "@world/navigation";
+import { tryStamp, type Stamps } from "./passport";
 
 const content = { ...seed, articles };
 export type Place = (typeof content.places)[number];
 export type Content = typeof content;
 export type Panel =
   | "map"
+  | "menu"
+  | "guides"
   | "missions"
   | "directory"
   | "settings"
@@ -32,26 +36,34 @@ export const travelTime = (units: number) => {
 };
 export const isGuide = (id: string) => layout.guides.some((g) => g.id === id);
 export const input = {
+  looking: false,
   keys: new Set<string>(),
   stick: [0, 0],
   run: false,
   yaw: 0,
-  pitch: 0.04,
+  pitch: 0.2,
   zoom: 5.05,
   reset: 0,
 };
 export function clearInput() {
   input.keys.clear();
+  input.looking = false;
   input.stick = [0, 0];
   input.run = false;
 }
 export function resetCamera() {
   input.yaw = 0;
-  input.pitch = 0.04;
+  input.pitch = 0.2;
   input.zoom = 5.05;
 }
 export const storageKey = "kk-" + layout.id;
+export type View = "walk" | "map" | "aerial";
+export type CameraCommand = "in" | "out" | "fit" | "align" | "rotate" | "focus" | "tilt";
 export interface Game {
+  view: View;
+  arrival: boolean;
+  cameraRequest?: { command: CameraCommand; target?: string };
+  labels: boolean;
   position: Point;
   yaw: number;
   panel: Panel;
@@ -59,6 +71,11 @@ export interface Game {
   content: Content;
   mission: string;
   visited: string[];
+  holder: string;
+  character: Character | null;
+  editing: boolean;
+  stamps: Stamps;
+  saveFailed: boolean;
   destination: string;
   path: Point[];
   walking: boolean;
@@ -73,10 +90,18 @@ export const useGame = create<Game>(() => ({
   position: layout.spawn,
   yaw: 0,
   panel: null,
-  selected: "maya",
+  selected: "ronie",
+  labels: true,
+  view: "map",
+  arrival: true,
   content,
   mission: content.missions[0].id,
   visited: [],
+  holder: "",
+  character: null,
+  editing: false,
+  stamps: {},
+  saveFailed: false,
   destination: "",
   path: [],
   walking: false,
@@ -90,25 +115,75 @@ export const useGame = create<Game>(() => ({
 export const read = useGame.getState,
   change = useGame.setState;
 export function save() {
-  const { mission, visited, quality, showMarkers, flat, unavailable } = read();
+  const { mission, visited, holder, character, stamps, quality, showMarkers, flat, unavailable } =
+    read();
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ mission, visited, quality, showMarkers, flat: flat && !unavailable }),
+      JSON.stringify({
+        mission,
+        visited,
+        holder,
+        character,
+        stamps,
+        quality,
+        showMarkers,
+        flat: flat && !unavailable,
+      }),
     );
-  } catch {}
+    if (read().saveFailed) change({ saveFailed: false });
+  } catch {
+    change({ saveFailed: true });
+  }
 }
 export function restore() {
+  const mode = new URLSearchParams(location.search).get("view");
+  change({ flat: mode === "2d", view: mode === "aerial" || mode === "walk" ? mode : "map" });
   try {
     const s = JSON.parse(localStorage.getItem(storageKey) || "{}");
     change({
       visited: Array.isArray(s.visited) ? s.visited.filter((id: string) => ids.includes(id)) : [],
+      holder: typeof s.holder === "string" ? s.holder.trim().slice(0, 28) : "",
+      character: validCharacter(s.character) ? s.character : null,
+      stamps: Object.fromEntries(
+        Object.entries(s.stamps ?? {}).filter(
+          (entry): entry is [string, number] =>
+            typeof entry[1] === "number" && entry[1] > 0 && entry[1] < 8.64e15,
+        ),
+      ),
       mission: typeof s.mission === "string" ? s.mission : "freshman",
       quality: ["Auto", "Low", "High"].includes(s.quality) ? s.quality : "Auto",
       showMarkers: s.showMarkers !== false,
-      flat: !!s.flat || new URLSearchParams(location.search).get("view") === "2d",
+      flat: mode === "2d" || (!mode && !!s.flat),
     });
-  } catch {}
+  } catch {
+    change({ saveFailed: true });
+  }
+}
+export function trackMission(id: string) {
+  if (read().mission === id) return;
+  stop();
+  change({ mission: id });
+  save();
+}
+export function editCharacter() {
+  clearInput();
+  if (!read().destination) stop();
+  change({ editing: true, walking: false, panel: null });
+}
+export function finishCharacter(character: Character, holder: string) {
+  change({ character, holder: holder.trim().slice(0, 28), editing: false, ready: false });
+  save();
+}
+export function answerChallenge(id: string, answer: string) {
+  const { content, visited, stamps } = read();
+  const mission = content.missions.find((m) => m.id === id);
+  if (!mission) return false;
+  const next = tryStamp(mission, answer, content, visited, stamps);
+  if (next === stamps) return false;
+  change({ stamps: next });
+  save();
+  return true;
 }
 let timer: ReturnType<typeof setTimeout>;
 export function notify(toast: string) {
@@ -144,6 +219,55 @@ export function details(id: string) {
 export function stop() {
   change({ destination: "", path: [], walking: false });
 }
+export function enterGate() {
+  walkTo([layout.spawn[0], at("ronie")[1]]);
+  if (read().walking)
+    notify(
+      window.matchMedia("(pointer: coarse)").matches
+        ? "Tap the ground to walk · Swipe to look"
+        : "Click the ground to walk · Drag to look",
+    );
+}
+export function walkTo(point: Point) {
+  const { position, flat, view, panel, ready } = read();
+  if (panel || !ready || (!flat && view !== "walk")) return;
+  if (distance(position, point) < 0.18) return stop();
+  const path = pointRoute(layout, position, point);
+  if (path.length < 2) return notify("Choose open ground inside campus.");
+  change({ arrival: false, destination: "", path, walking: true, toast: "" });
+}
+export function cameraCommand(command: CameraCommand, target?: string) {
+  change({ cameraRequest: { command, target } });
+}
+export function switchView(view: View | "2d") {
+  if (view !== "2d" && read().unavailable) return;
+  clearInput();
+  const flat = view === "2d";
+  if (!read().destination) stop();
+  const current = read();
+  const needsCanvas = !flat && (current.flat || (current.view === "walk") !== (view === "walk"));
+  change({
+    view: flat ? "walk" : view,
+    flat,
+    panel: null,
+    ready: !needsCanvas,
+    walking: current.walking && (flat || view === "walk"),
+    cameraRequest: undefined,
+  });
+  const url = new URL(location.href);
+  if (view === "map") url.searchParams.delete("view");
+  else url.searchParams.set("view", view);
+  history.replaceState(null, "", url);
+  save();
+}
+export function locate(id: string) {
+  if (read().unavailable) {
+    open("map");
+    return;
+  }
+  switchView("map");
+  cameraCommand("focus", id);
+}
 export function navigate(id: string, walking = false) {
   const { position } = read();
   if (inRange(position, id)) {
@@ -155,6 +279,10 @@ export function navigate(id: string, walking = false) {
     open(null);
     notify("Move closer to a path to start navigation.");
     return;
+  }
+  if (!read().flat && read().view !== "walk") {
+    if (walking) switchView("walk");
+    else cameraCommand("fit");
   }
   change({ destination: id, path, walking });
   open(null);
@@ -180,7 +308,8 @@ export function respawn() {
   input.reset++;
   resetCamera();
   stop();
-  change({ position: layout.spawn, yaw: 0 });
+  change({ arrival: true, position: layout.spawn, yaw: 0 });
+  if (!read().flat && read().view !== "walk") cameraCommand("focus", "entrance");
   open(null);
 }
 export function active(game: Game) {

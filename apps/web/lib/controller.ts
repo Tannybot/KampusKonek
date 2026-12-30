@@ -16,7 +16,7 @@ import {
 } from "./game";
 import { obstacles } from "../scene/obstacles";
 
-export const actor = { x: layout.spawn[0], z: layout.spawn[1], angle: 0, speed: 0 };
+export const actor = { x: layout.spawn[0], z: layout.spawn[1], angle: 0, turn: 0, speed: 0 };
 type Physics = { move: (p: Point, dx: number, dz: number) => Point; dispose: () => void };
 async function physics(): Promise<Physics> {
   const R = (await import("@dimforge/rapier2d-compat")).default;
@@ -46,14 +46,39 @@ const keymap = {
   Escape: "settings",
   "?": "help",
 } as const;
+// Rescale each stick beyond its resting dead zone, retaining analog walk speeds.
+function stick(x = 0, y = 0) {
+  const size = Math.hypot(x, y);
+  if (size <= 0.16) return [0, 0];
+  const scale = Math.min(1, (size - 0.16) / 0.84) / size;
+  return [x * scale, y * scale];
+}
+function gamepad() {
+  try {
+    return Array.from(navigator.getGamepads?.() ?? []).find(
+      (p) => p?.connected && p.mapping === "standard",
+    );
+  } catch {
+    // Embedded browsers may deny gamepad access.
+    return null;
+  }
+}
+const blend = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function controls(flat: boolean) {
+  [actor.x, actor.z] = read().position;
+  if (read().arrival) actor.angle = 0;
   let last = performance.now(),
     published = 0,
     frame = 0,
     reset = input.reset,
     world: Physics | undefined,
-    cancelled = false;
-  if (!flat)
+    cancelled = false,
+    vx = 0,
+    vz = 0,
+    cruise = 0,
+    pressed = false;
+  if (!flat && read().view === "walk")
     physics()
       .then((w) => {
         if (cancelled) w.dispose();
@@ -75,24 +100,41 @@ export function controls(flat: boolean) {
     )
       return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === "Escape" && read().walking && !e.repeat) {
+      e.preventDefault();
+      if (read().destination) change({ walking: false });
+      else stop();
+      return;
+    }
     if (k in keymap && !e.repeat) {
       e.preventDefault();
       open(keymap[k as keyof typeof keymap]);
       return;
     }
+    if (!read().flat && read().view !== "walk") {
+      if (k === "r") change({ cameraRequest: { command: "fit" } });
+      return;
+    }
     if (k === "e" && !e.repeat) {
       const id = closest(read().position);
       if (id) details(id);
+      return;
     }
-    if (k === "r") resetCamera();
+    if (k === "r") {
+      if (read().arrival) change({ arrival: false });
+      resetCamera();
+    }
     if (["ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown"].includes(k)) e.preventDefault();
     input.keys.add(k);
   };
   const up = (e: KeyboardEvent) =>
     input.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  function rest() {
+    vx = vz = cruise = actor.turn = actor.speed = 0;
+  }
   const blur = () => {
     clearInput();
-    actor.speed = 0;
+    rest();
   };
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
@@ -107,55 +149,93 @@ export function controls(flat: boolean) {
       actor.x = layout.spawn[0];
       actor.z = layout.spawn[1];
       actor.angle = 0;
+      rest();
     }
     const g = read();
-    if (g.panel || document.hidden || !g.ready) {
-      actor.speed = 0;
+    if (g.panel || document.hidden || !g.ready || (!g.flat && g.view !== "walk")) {
+      rest();
       return;
     }
-    const held = (k: string) => Number(input.keys.has(k));
-    if (!flat) input.yaw += (held("ArrowRight") - held("ArrowLeft")) * dt * 2.1;
-    const yaw = flat ? 0 : input.yaw;
-    const strafe =
-      held("d") - held("a") + input.stick[0] + (flat ? held("ArrowRight") - held("ArrowLeft") : 0);
-    const forward = held("w") - held("s") + held("ArrowUp") - held("ArrowDown") - input.stick[1];
-    let dx = Math.cos(yaw) * strafe + Math.sin(yaw) * forward,
-      dz = Math.sin(yaw) * strafe - Math.cos(yaw) * forward;
-    let speed = input.run || held("Shift") ? 5.9 : 3.15;
-    const p = [actor.x, actor.z];
-    if (g.walking) {
-      if (Math.hypot(dx, dz) > 0.06) change({ walking: false });
-      else if (g.path.length > 1) {
-        const next = g.path[1],
-          len = distance(p, next);
-        if (len < 0.002) change({ path: [p, ...g.path.slice(2)] });
-        else {
-          dx = (next[0] - p[0]) / len;
-          dz = (next[1] - p[1]) / len;
-          speed = Math.min(4.5, len / Math.max(dt, 0.001));
-          if (!flat) {
-            const a = Math.atan2(dx, -dz) - input.yaw;
-            input.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(dt * 5, 1);
-          }
-        }
+    const pad = gamepad();
+    const action = !!pad?.buttons[0]?.pressed;
+    if (action && !pressed) {
+      pressed = true;
+      const id = closest(g.position);
+      if (id) {
+        details(id);
+        return;
       }
     }
-    const mult = (speed * dt) / Math.max(1, Math.hypot(dx, dz));
+    pressed = action;
+    const [jX, jY] = stick(pad?.axes[0], pad?.axes[1]);
+    const [pan, tilt] = stick(pad?.axes[2], pad?.axes[3]);
+    const held = (k: string) => Number(input.keys.has(k));
+    const look = pan + held("l") - held("j");
+    if (!flat && (look || tilt)) {
+      if (read().arrival) change({ arrival: false });
+      input.yaw += look * dt * 2.4;
+      input.pitch = Math.min(0.68, Math.max(-0.056, input.pitch + tilt * dt * 1.45));
+    }
+    const yaw = flat ? 0 : input.yaw;
+    const strafe =
+      held("d") - held("a") + held("ArrowRight") - held("ArrowLeft") + input.stick[0] + jX;
+    const forward =
+      held("w") - held("s") + held("ArrowUp") - held("ArrowDown") - input.stick[1] - jY;
+    const magnitude = Math.hypot(strafe, forward);
+    const run = input.run || held("Shift") || pad?.buttons[7]?.pressed;
+    const p = [actor.x, actor.z];
+    const auto = g.walking && magnitude < 0.04;
+    if (g.walking && !auto) {
+      if (g.destination) change({ walking: false });
+      else stop();
+    }
+    let dx = 0,
+      dz = 0;
+    if (auto) {
+      vx = vz = 0;
+      let next = 1;
+      while (next < g.path.length && distance(p, g.path[next]) < 0.012) next++;
+      if (!g.path[next]) {
+        stop();
+        change({ position: p });
+        cruise = 0;
+        return;
+      }
+      if (next > 1) change({ path: [p, ...g.path.slice(next)] });
+      const target = g.path[next],
+        len = distance(p, target);
+      const top = run ? 5.9 : g.destination ? 4.5 : 3.45;
+      cruise += (top - cruise) * blend(10, dt);
+      // Brake as we arrive. Follow each checked segment exactly through tight corners.
+      const step = Math.min(
+        len,
+        cruise * dt,
+        next === g.path.length - 1 ? Math.sqrt(22 * len) * dt : Infinity,
+      );
+      dx = ((target[0] - p[0]) * step) / len;
+      dz = ((target[1] - p[1]) * step) / len;
+      if (!flat && !look && !input.looking)
+        input.yaw += shortest(Math.atan2(dx, -dz) - input.yaw) * blend(4, dt);
+    } else {
+      cruise = 0;
+      const speed = magnitude < 0.04 ? 0 : (run ? 5.9 : 3.15) / Math.max(1, magnitude);
+      const accel = blend(speed ? 11 : 17, dt);
+      vx += ((Math.cos(yaw) * strafe + Math.sin(yaw) * forward) * speed - vx) * accel;
+      vz += ((Math.sin(yaw) * strafe - Math.cos(yaw) * forward) * speed - vz) * accel;
+      if (Math.hypot(vx, vz) < 0.021) vx = vz = 0;
+      dx = vx * dt;
+      dz = vz * dt;
+    }
     let dest = p;
-    if (Math.hypot(dx, dz) > 0.035) {
-      const a = -Math.atan2(dx, -dz) - actor.angle;
-      actor.angle += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(dt * 16, 1);
-      const blocks = obstacles;
-      if (g.walking && Math.hypot(strafe, forward) < 0.06) {
-        // A* has already checked these straight segments, including diagonal corners.
-        dest = [p[0] + dx * mult, p[1] + dz * mult];
-      } else if (world) dest = world.move(p, dx * mult, dz * mult);
+    if (dx || dz) {
+      if (auto) dest = [p[0] + dx, p[1] + dz];
+      else if (world) dest = world.move(p, dx, dz);
       else {
         dest = [...p];
         for (const i of [0, 1]) {
           const q = [...dest];
-          q[i] += (i ? dz : dx) * mult;
-          if (!blocks.some((b) => inside(q, b, 0.29))) dest = q;
+          q[i] += i ? dz : dx;
+          if (clear(dest, q, obstacles, 0.29, true)) dest = q;
         }
       }
       const [left, top, right, bottom] = layout.bounds;
@@ -166,32 +246,39 @@ export function controls(flat: boolean) {
         actor.z = nextZ;
       } else if (
         onSite(layout, [actor.x, nextZ]) &&
-        !blocks.some((b) => inside([actor.x, nextZ], b, 0.27))
+        !obstacles.some((b) => inside([actor.x, nextZ], b, 0.27))
       )
         actor.z = nextZ;
       else if (
         onSite(layout, [nextX, actor.z]) &&
-        !blocks.some((b) => inside([nextX, actor.z], b, 0.27))
+        !obstacles.some((b) => inside([nextX, actor.z], b, 0.27))
       )
         actor.x = nextX;
     }
     const pos = [actor.x, actor.z];
-    actor.speed = distance(pos, p) / Math.max(dt, 0.001);
-    if (now - published > 48 && (distance(g.position, pos) > 0.002 || g.yaw !== yaw)) {
+    const speed = distance(pos, p) / Math.max(dt, 0.001);
+    actor.speed += (speed - actor.speed) * blend(20, dt);
+    if (actor.speed < 0.01) actor.speed = 0;
+    actor.turn =
+      speed > 0.08 ? shortest(Math.atan2(p[0] - actor.x, p[1] - actor.z) - actor.angle) : 0;
+    actor.angle += actor.turn * blend(12, dt);
+    if ((now - published > 48 || !speed) && (distance(g.position, pos) > 0.002 || g.yaw !== yaw)) {
       published = now;
-      change({ position: pos, yaw });
-      if (g.destination) {
-        if (
-          inRange(pos, g.destination) &&
-          distance(pos, at(g.destination)) < (isGuide(g.destination) ? 1.8 : 1.13)
-        ) {
-          stop();
-          if (g.walking) details(g.destination);
-        } else if (g.walking) change({ path: [pos, ...read().path.slice(1)] });
-        else if (distance(previous, pos) > 0.36 || !clear(pos, g.path[1] ?? pos, obstacles, 0.25)) {
-          previous = pos;
-          change({ path: route(layout, pos, g.destination) });
-        }
+      change({ position: pos, yaw, arrival: false });
+      if (
+        g.destination &&
+        inRange(pos, g.destination) &&
+        distance(pos, at(g.destination)) < (isGuide(g.destination) ? 1.8 : 1.13)
+      ) {
+        stop();
+        if (auto) details(g.destination);
+      } else if (auto) change({ path: [pos, ...read().path.slice(1)] });
+      else if (
+        g.destination &&
+        (distance(previous, pos) > 0.36 || !clear(pos, g.path[1] ?? pos, obstacles, 0.25))
+      ) {
+        previous = pos;
+        change({ path: route(layout, pos, g.destination) });
       }
     }
   }

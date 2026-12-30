@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronRight,
   Expand,
+  ArrowUp,
   Flag,
   Footprints,
   Map,
@@ -15,11 +16,12 @@ import {
   Search,
   Settings2,
   Sparkles,
-  Trophy,
+  BookMarked,
   X,
 } from "lucide-react";
 import {
   active,
+  enterGate,
   change,
   closest,
   details,
@@ -27,13 +29,16 @@ import {
   isGuide,
   navigate,
   open,
-  save,
+  switchView,
   stop,
   travelTime,
   useGame,
 } from "@/lib/game";
 import { lengthOf } from "@world/navigation";
+import { stampKey } from "@/lib/passport";
 import CampusMap from "./Map";
+import ExplorerTools, { Modes } from "./ExplorerTools";
+import { Menu, Users } from "lucide-react";
 
 function Compass({ yaw }: { yaw: number }) {
   const degree = ((((yaw * 180) / Math.PI) % 360) + 360) % 360;
@@ -46,7 +51,7 @@ function Compass({ yaw }: { yaw: number }) {
           <span
             className={v % 6 ? "tick" : "bearing"}
             key={n}
-            style={{ left: (n * 7.5 - degree) * 2.1 + 145 + "px" }}
+            style={{ left: `calc(50% + ${(n * 7.5 - degree) * 2.1}px)` }}
           >
             {["0°", "45°", "90°", "135°", "180°", "225°", "270°", "315°"][v / 6]}
           </span>
@@ -100,29 +105,31 @@ export default function Hud() {
     document.addEventListener("fullscreenchange", check);
     return () => document.removeEventListener("fullscreenchange", check);
   }, []);
+  if (!flat && game.view !== "walk") return <ExplorerTools />;
   const action = next
     ? isGuide(next.id)
       ? "Meet " + next.name + ", your guide"
       : next.name
-    : "Tour complete!";
+    : game.stamps[stampKey(mission)]
+      ? "Stamp collected!"
+      : "Take stamp challenge";
   return (
-    <div className="hud">
+    <div className={flat ? "hud" : "hud walking-ui"}>
+      {!flat && <Modes />}
       <div className="identity glass">
-        <img src="/icon.svg" width="42" height="42" alt="" />
+        <img src="/snsu-seal.png" width="48" height="48" alt="SNSU seal" />
         <div>
           <h1>
             Kampus<span>Konek</span>
           </h1>
-          <p>
-            SNSU Main Campus <b>Plan</b>
-          </p>
+          <p>SNSU Main Campus</p>
         </div>
       </div>
-      <button className="task" onClick={() => open("missions")}>
+      <button className="task" title="Open passport" onClick={() => open("missions")}>
         <span className="quest-title">
-          <Flag size={15} fill="currentColor" />
+          <Flag />
           {mission.name}
-          <ChevronRight size={16} />
+          <ChevronRight />
         </span>
         <strong>{action}</strong>
         <span className="meter">
@@ -137,10 +144,15 @@ export default function Hud() {
       {!flat && <Compass yaw={yaw} />}
       <div className="tools">
         <button className="search glass" aria-label="Search campus" onClick={() => open("search")}>
-          <Search size={20} />
+          <Search />
           <span>Search campus</span>
           <kbd>/</kbd>
         </button>
+        {!flat && (
+          <button className="circle glass walk-menu" aria-label="Menu" onClick={() => open("menu")}>
+            <Menu />
+          </button>
+        )}
         {full && (
           <button
             className="circle glass screen"
@@ -159,9 +171,11 @@ export default function Hud() {
       {!flat && (
         <button className="minimap" aria-label="Expand map" onClick={() => open("map")}>
           <CampusMap mini />
-          <b>↑</b>
+          <b>
+            <ArrowUp />
+          </b>
           <i>
-            <Expand size={17} />
+            <Expand />
           </i>
         </button>
       )}
@@ -170,24 +184,26 @@ export default function Hud() {
           className="mode-banner glass"
           onClick={() => {
             if (unavailable) open("help");
-            else {
-              change({ flat: false });
-              save();
-              history.replaceState(null, "", location.pathname);
-            }
+            else switchView("map");
           }}
         >
           {unavailable ? "2D mode · Help" : "Return to 3D"}
         </button>
       )}
       <div className="dock glass">
-        <button onClick={() => open("map")}>
-          <Map />
-          Map
-        </button>
+        {flat ? (
+          <button onClick={() => open("map")}>
+            <Map /> Map
+          </button>
+        ) : (
+          <button onClick={() => open("guides")}>
+            <Users />
+            Guides
+          </button>
+        )}
         <button onClick={() => open("missions")}>
-          <Trophy />
-          Missions
+          <BookMarked />
+          Passport
         </button>
         <button onClick={() => open("directory")}>
           <BookOpen />
@@ -196,26 +212,32 @@ export default function Hud() {
       </div>
       <button className="keybar" onClick={() => open("help")} aria-label="Controls">
         <span>
-          <kbd>W</kbd>
-          <kbd>A</kbd>
-          <kbd>S</kbd>
-          <kbd>D</kbd> Move
+          <Mouse /> Click to walk
         </span>
         <span>
           <kbd>Shift</kbd> Run
         </span>
         {!flat && (
           <span>
-            <Mouse size={17} /> Look
+            <Mouse /> Look
           </span>
         )}
         <span>
           <kbd>E</kbd> Interact
         </span>
       </button>
+      {walking && !destination && (
+        <aside className="route glass">
+          <Footprints />
+          <div>Walking</div>
+          <button aria-label="Stop walking" onClick={stop}>
+            <X />
+          </button>
+        </aside>
+      )}
       {destination && (
         <aside className="route glass">
-          <Navigation size={19} />
+          <Navigation />
           <div>
             {name(destination)}
             <small>{travelTime(lengthOf(path))} · Auto walk</small>
@@ -224,12 +246,17 @@ export default function Hud() {
             aria-label={walking ? "Pause walk" : "Auto walk"}
             onClick={() => (walking ? change({ walking: false }) : navigate(destination, true))}
           >
-            {walking ? <Pause size={18} /> : <Play size={18} />}
+            {walking ? <Pause /> : <Play />}
           </button>
           <button aria-label="Cancel route" onClick={stop}>
-            <X size={19} />
+            <X />
           </button>
         </aside>
+      )}
+      {!flat && !walking && !destination && !near && game.arrival && (
+        <button className="interact walk-in" onClick={enterGate}>
+          <Footprints /> Walk through the gate
+        </button>
       )}
       {near && !walking && (
         <button className="interact" onClick={() => details(near)}>
@@ -240,7 +267,7 @@ export default function Hud() {
       )}
       {toast && (
         <div role="status" className="toast">
-          <Sparkles size={17} />
+          <Sparkles />
           {toast}
         </div>
       )}

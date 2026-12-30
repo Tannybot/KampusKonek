@@ -1,18 +1,18 @@
 {
   "places": [
     {
-      "id": "maya",
-      "name": "Maya",
-      "category": "Campus guide",
-      "description": "Welcome to SNSU! I’m Maya. The two Student Center wings are straight ahead. Let’s find the Registrar, the College Library and the Medical Clinic together.",
-      "detail": "Choose the next stop for a gold trail. Tap the play icon if you’d like me to lead the way."
+      "id": "ronie",
+      "name": "Ronie",
+      "category": "Campus guide · Entrance",
+      "description": "Welcome to SNSU! I’m Ronie. See the two Student Center wings ahead? That’s the first landmark I look for when I come in.",
+      "detail": "Follow the gold trail for the freshman tour, or try Meet the guides. Ace and Alexander are just past the Student Center."
     },
     {
       "id": "entrance",
-      "name": "Entrance only",
+      "name": "Main entrance",
       "category": "Gate",
-      "description": "This is the entrance marked at the bottom of the campus plan, between two rows of numbered spaces.",
-      "detail": "Walk toward the Student Center wings to enter campus. Exit Gate 2 is on the Magallanes side."
+      "description": "Look for the white SNSU letters above the green canopy, framed by gold columns and blue glass.",
+      "detail": "The campus plan marks this gate for entry only. Walk through to meet Ronie and reach the Student Center. Exit Gate 2 is on the Magallanes side."
     },
     {
       "id": "student-west",
@@ -240,11 +240,46 @@
       "detail": "The plan also shows the Tool Room and the DD Tech. Room in this block. Follow your instructor’s laboratory access guidelines."
     },
     {
-      "id": "nico",
-      "name": "Nico",
-      "category": "Campus guide",
-      "description": "I’m Nico. From here you can find Exit Gate 2 on the Magallanes side, or follow the corridor to the College Library.",
-      "detail": "Open the directory to choose a destination. Switch to the student guide tab for enrollment, academic programs and office contacts."
+      "id": "bob",
+      "name": "Ace",
+      "category": "Campus guide · Computer labs",
+      "description": "Hey, I’m Ace! I’m usually counting doors here. There are three computer labs in a row, and the one closest to me is Lab 1.",
+      "detail": "Check the number on your class schedule. Follow the row toward the Registrar to find Labs 2 and 3."
+    },
+    {
+      "id": "alexander",
+      "name": "Alexander",
+      "category": "Campus guide · Registrar Office",
+      "description": "I’m Alexander. Looking for your registration records? You’ve found the right row. The Registrar Office is next to the computer labs.",
+      "detail": "Open Directory, then Student guide for an enrollment checklist. Confirm this term’s requirements with the office."
+    },
+    {
+      "id": "shane",
+      "name": "Shane",
+      "category": "Campus guide · College Library",
+      "description": "Hi, I’m Shane! I use the College Library as my meeting point. It’s easy to spot between the Canteen and the Medical Clinic.",
+      "detail": "If you’re looking for a book for class, ask the library team for help with the title or subject."
+    },
+    {
+      "id": "mj-luis",
+      "name": "Mj Luis",
+      "category": "Campus guide · Central parking",
+      "description": "I’m Mj Luis. When I’m finding my way around, I use the parking rows to get my bearings. Exit Gate 2 is on the Magallanes side.",
+      "detail": "From here, follow the path toward the College Library to meet Shane. If you’re heading for the gate, check the posted exit instructions."
+    },
+    {
+      "id": "cloed",
+      "name": "Cloed",
+      "category": "Campus guide · Canteen",
+      "description": "Hi there, I’m Cloed! Taking a break between classes? This is the Canteen, at the end of the library corridor.",
+      "detail": "Facing the Canteen, look to the right for HM. The passage beside the library leads toward the workshops."
+    },
+    {
+      "id": "kenn",
+      "name": "Kenn",
+      "category": "Campus guide · Electrical labs",
+      "description": "I’m Kenn. This is the lab side of campus. The long block on the left of the plan is the Electrical Engineering Laboratory.",
+      "detail": "The electrical rooms below the kitchens are COT-21 and COT-22. Double-check your room code before class."
     }
   ],
   "missions": [
@@ -252,13 +287,13 @@
       "id": "freshman",
       "name": "Freshman tour",
       "badge": "Campus explorer",
-      "steps": ["maya", "student-east", "registrar", "library", "clinic"]
+      "steps": ["ronie", "student-east", "registrar", "library", "clinic"]
     },
     {
       "id": "services",
       "name": "Student essentials",
       "badge": "Ready to enroll",
-      "steps": ["guidance", "cashier", "registrar", "nico", "exit"]
+      "steps": ["guidance", "cashier", "registrar", "mj-luis", "exit"]
     },
     {
       "id": "studies",
@@ -271,6 +306,12 @@
       "name": "Beyond the library",
       "badge": "Campus navigator",
       "steps": ["canteen", "housekeeping", "electrical", "faculty", "kitchen", "hot"]
+    },
+    {
+      "id": "meet",
+      "name": "Meet the guides",
+      "badge": "Campus crew",
+      "steps": ["ronie", "alexander", "bob", "cloed", "shane", "mj-luis", "kenn"]
     }
   ]
 }

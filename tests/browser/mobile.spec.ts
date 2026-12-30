@@ -3,7 +3,8 @@ import { test, expect } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 test("phone 3D, camera swipe and guided walking without the API", async ({ page, context }) => {
   await page.route("**/campus-api/**", (r) => r.abort());
-  await page.goto("/");
+  await page.goto("/?view=walk");
+  await page.getByRole("button", { name: "Enter campus" }).click({ timeout: 30000 });
   await expect(page.locator(".hud")).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".world")).toHaveAttribute("data-quality", "low");
   const session = await context.newCDPSession(page);
@@ -19,7 +20,7 @@ test("phone 3D, camera swipe and guided walking without the API", async ({ page,
   await expect(page.locator(".compass")).not.toHaveAttribute("aria-label", "Heading 0 degrees");
   await page.getByLabel("Settings").tap();
   await page.getByText("Return to start").tap();
-  await page.getByLabel("View Maya").tap();
+  await page.getByLabel("View Ronie").tap();
   await page.getByText("Walk here").tap();
   await expect(page.getByRole("dialog")).toContainText("Welcome to SNSU", { timeout: 15000 });
   await page.getByText("Keep exploring").tap();
@@ -37,6 +38,7 @@ test("missing WebGL falls back to the interactive map", async ({ page }) => {
     } as typeof get;
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Enter campus" }).click({ timeout: 30000 });
   await expect(page.locator(".flat-view")).toBeVisible();
   await page.getByRole("button", { name: "College Library", exact: true }).tap();
   await expect(page.getByRole("dialog")).toContainText("Learning resources");
@@ -47,6 +49,7 @@ test("long destination names leave the smallest phone's route controls usable", 
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/?view=2d");
+  await page.getByRole("button", { name: "Enter campus" }).click({ timeout: 30000 });
   await page.getByLabel("Search campus").tap();
   await page.getByRole("textbox").fill("Electrical Engineering");
   await page.locator(".row").first().tap();

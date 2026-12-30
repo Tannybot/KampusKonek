@@ -1,6 +1,7 @@
 import { memo, useId, useRef, useState } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
-import { at, details, isGuide, planNumber, useGame } from "@/lib/game";
+import { at, details, isGuide, planNumber, useGame, walkTo } from "@/lib/game";
+import { portraitSource } from "@/lib/guides";
 import layout from "@world/layout.json";
 import { trees, palms } from "@/scene/obstacles";
 const names: Record<string, string> = {
@@ -21,22 +22,22 @@ const names: Record<string, string> = {
   "lab-3": "Lab 3",
 };
 const colors: Record<string, string> = {
-  lab: "#f2d097",
-  student: "#f3be83",
-  library: "#e9b777",
-  clinic: "#ffb2a1",
-  cross: "#429173",
-  space: "#d2d8c9",
-  utility: "#d7dace",
-  office: "#f5c194",
-  blue: "#92cedf",
+  lab: "#c8d8d3",
+  student: "#c8d8d3",
+  office: "#ccdbd4",
+  library: "#cad9d7",
+  clinic: "#cad9d7",
+  utility: "#d6dcd9",
+  space: "#d6dcd9",
+  cross: "#a5bdaf",
+  blue: "#cadae0",
 };
 const Plan = memo(function Plan({ mini }: { mini: boolean }) {
   const clip = useId();
   const edge = layout.outline.map((p) => p.join(",")).join(" ");
   return (
     <g pointerEvents="none">
-      <rect x="-160" y="-160" width="320" height="320" fill="#cde4cb" />
+      <rect x="-160" y="-160" width="320" height="320" fill="#d9e7df" />
       <path d="M40 -80L56 76" stroke="#faf8ed" strokeWidth="9" />
       <path d="M40 -80L56 76" stroke="#b4c5bb" strokeWidth="7.8" />
       {!mini && (
@@ -44,7 +45,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
           transform="translate(51,0) rotate(84)"
           fontSize="2.7"
           fill="#364e47"
-          fontWeight="850"
+          fontWeight="700"
           letterSpacing=".95"
           textAnchor="middle"
         >
@@ -56,7 +57,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
           <polygon points={edge} />
         </clipPath>
       </defs>
-      <polygon points={edge} fill="#a5d190" stroke="#5b9d74" strokeWidth=".65" />
+      <polygon points={edge} fill="#b7d4be" stroke="#6b897a" strokeWidth=".65" />
       <g clipPath={"url(#" + clip + ")"}>
         {layout.paths.map(([x, z, w, d], i) => (
           <rect key={i} x={x - w / 2} y={z - d / 2} width={w} height={d} fill="#fff9e8" />
@@ -84,13 +85,13 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
                   width="5"
                   height="5"
                   rx="1.4"
-                  fill="#718d94"
+                  fill="#465a53"
                 />
                 <text
                   x={w / 2}
                   y={d / 2 + 1.1}
                   fontSize="3"
-                  fontWeight="850"
+                  fontWeight="700"
                   fill="white"
                   textAnchor="middle"
                 >
@@ -112,7 +113,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
                 width={w}
                 height={d}
                 rx=".4"
-                fill={colors[kind] ?? "#f5d9b0"}
+                fill={colors[kind] ?? "#cdd8d5"}
                 stroke="#fffaed"
                 strokeWidth=".33"
               />
@@ -134,8 +135,8 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
                   textAnchor="middle"
                   dominantBaseline="central"
                   fontSize={Math.min(2.45, (a ? d : w) / (label.length * 0.65))}
-                  fill="#4b4635"
-                  fontWeight="800"
+                  fill="#1a3129"
+                  fontWeight="700"
                 >
                   {label}
                 </text>
@@ -146,7 +147,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
         {trees.concat(palms).map(([px, pz], i) => (
           <g key={i}>
             <circle cx={px} cy={pz + 0.28} r="1.08" fill="#39875e" />
-            <circle cx={px - 0.1} cy={pz - 0.14} r="1.01" fill={i % 3 ? "#6bb452" : "#8dc852"} />
+            <circle cx={px - 0.1} cy={pz - 0.14} r="1.01" fill={i % 3 ? "#77a186" : "#8aad90"} />
           </g>
         ))}
       </g>
@@ -154,6 +155,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
   );
 });
 export default function CampusMap({ mini = false }: { mini?: boolean }) {
+  const portraitClip = useId();
   const {
     position: [x, z],
     yaw,
@@ -161,6 +163,8 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
     content,
     destination,
     path,
+    flat,
+    panel,
   } = useGame();
   const [zoom, setZoom] = useState(1),
     [center, setCenter] = useState([3, 0]);
@@ -170,6 +174,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
     ? [x - 26, z - 26, 52, 52]
     : [center[0] - width / 2, center[1] - height / 2, width, height];
   const anchor = useRef<number[] | null>(null);
+  const dragged = useRef(false);
   const clamp = (p: number[], k: number) => [
     Math.max(-57 + 60 / k, Math.min(63 - 60 / k, p[0])),
     Math.max(-82 + 82 / k, Math.min(82 - 82 / k, p[1])),
@@ -186,23 +191,58 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
       role={mini ? "img" : "group"}
       aria-label="SNSU Main Campus plan"
       onPointerDown={(e) => {
-        if (zoom === 1 || (e.target as Element).closest(".map-pin")) return;
+        if (mini || e.button !== 0 || !e.isPrimary || (e.target as Element).closest(".map-pin"))
+          return;
+        dragged.current = false;
         anchor.current = [e.clientX, e.clientY, ...center];
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         const a = anchor.current;
         if (!a || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        if (!dragged.current && Math.hypot(a[0] - e.clientX, a[1] - e.clientY) < 5) return;
+        dragged.current = true;
+        if (zoom === 1) return;
         const ratio = e.currentTarget.getScreenCTM()?.a ?? 1;
         setCenter(
           clamp([a[2] + (a[0] - e.clientX) / ratio, a[3] + (a[1] - e.clientY) / ratio], zoom),
         );
       }}
+      onPointerUp={(e) => {
+        if (
+          mini ||
+          !anchor.current ||
+          dragged.current ||
+          !e.currentTarget.hasPointerCapture(e.pointerId)
+        )
+          return;
+        const matrix = e.currentTarget.getScreenCTM();
+        if (!matrix) return;
+        const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+        // Expand each pin to a 44px touch area in screen space, even at fit zoom.
+        // Where two areas overlap, prefer the nearest marker to the tap.
+        const nearby = content.places
+          .map(({ id }) => {
+            const [px, py] = at(id);
+            return { id, distance: Math.hypot(px - point.x, py - point.y) * matrix.a };
+          })
+          .filter((p) => p.distance <= 22)
+          .sort((a, b) => a.distance - b.distance);
+        if (nearby.length) details(nearby[0].id);
+        else if (flat && !panel) walkTo([point.x, point.y]);
+      }}
       onLostPointerCapture={() => (anchor.current = null)}
     >
       <Plan mini={mini} />
+      {!mini && (
+        <defs>
+          <clipPath id={portraitClip}>
+            <circle r="1" />
+          </clipPath>
+        </defs>
+      )}
       {path.length > 1 &&
-        ["#fff8da", "#e88a19"].map((color, i) => (
+        ["#ffffff", "var(--accent)"].map((color, i) => (
           <polyline
             key={color}
             points={path.map((p) => p.join(",")).join(" ")}
@@ -214,11 +254,22 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
             pointerEvents="none"
           />
         ))}
+      {path.length > 1 && !destination && (
+        <circle
+          pointerEvents="none"
+          cx={path.at(-1)![0]}
+          cy={path.at(-1)![1]}
+          r={1.45}
+          stroke="white"
+          strokeWidth={0.42}
+          fill="var(--accent)"
+        />
+      )}
       {content.places.map(({ id, name }) => {
         const p = at(id),
           guide = isGuide(id);
         if (mini && (Math.abs(x - p[0]) > 28 || Math.abs(z - p[1]) > 28)) return null;
-        const r = mini ? 1.49 : Math.min(2.39, 3.75 / zoom);
+        const r = mini ? 1.49 : Math.min(2.8, 4 / zoom);
         return (
           <g
             key={id}
@@ -245,36 +296,50 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
               r={r}
               fill={
                 destination === id || guide
-                  ? "#d4800e"
+                  ? "var(--accent)"
                   : visited.includes(id)
-                    ? "#489d78"
-                    : "#095943"
+                    ? "var(--accent)"
+                    : "var(--text-primary)"
               }
               stroke="white"
               strokeWidth=".29"
             />
-            <text
-              y={r * 0.06}
-              fontSize={r * (guide ? 1.38 : 1.08)}
-              fontWeight="820"
-              textAnchor="middle"
-              dominantBaseline="central"
-              fill="white"
-            >
-              {guide ? "!" : planNumber(id)}
-            </text>
+            {guide && !mini ? (
+              <g transform={`scale(${r * 0.9})`} clipPath={`url(#${portraitClip})`}>
+                <circle r="1" fill="var(--surface)" />
+                <image
+                  href={portraitSource(id)}
+                  x="-1"
+                  y="-1"
+                  width="2"
+                  height="2"
+                  preserveAspectRatio="xMidYMin slice"
+                />
+              </g>
+            ) : (
+              <text
+                y={r * 0.06}
+                fontSize={r * (guide ? 1.38 : 1.08)}
+                fontWeight="700"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="white"
+              >
+                {guide ? "!" : planNumber(id)}
+              </text>
+            )}
           </g>
         );
       })}
       <g transform={`translate(${x} ${z}) rotate(${(yaw * 180) / Math.PI})`} pointerEvents="none">
-        <path d="M0 0L-4 -7Q0 -9 4 -7Z" fill="#2988fe" opacity=".22" />
-        <circle r="2.8" fill="#2196ff" opacity=".27" />
+        <path d="M0 0L-4 -7Q0 -9 4 -7Z" fill="var(--accent)" opacity=".22" />
+        <circle r="2.8" fill="var(--accent)" opacity=".27" />
         <path
           d="M0 -2.7L2 1.95 L0 1.1L-2 1.95Z"
           stroke="white"
           strokeLinejoin="round"
           strokeWidth=".46"
-          fill="#2378f5"
+          fill="var(--accent)"
         />
       </g>
     </svg>
@@ -285,10 +350,10 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
       {svg}
       <div className="zoom-tools">
         <button aria-label="Zoom in" disabled={zoom >= 4} onClick={() => scale(zoom * 1.6)}>
-          <Plus size={17} />
+          <Plus />
         </button>
         <button aria-label="Zoom out" disabled={zoom <= 1} onClick={() => scale(zoom / 1.6)}>
-          <Minus size={17} />
+          <Minus />
         </button>
         <button aria-label="Fit campus" onClick={() => scale(1)}>
           <Scan size={16} />

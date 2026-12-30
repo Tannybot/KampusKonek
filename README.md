@@ -2,9 +2,9 @@
 
 **Explore. Discover. Connect. Belong.**
 
-An interactive orientation game for Surigao del Norte State University Main Campus in Surigao City. Explore the supplied campus plan in 3D or 2D, find 33 mapped stops, meet two virtual guides and complete four tours. The desktop and phone views use the same map, routes and directory.
+An interactive orientation game for Surigao del Norte State University Main Campus in Surigao City. Explore the supplied campus plan in 3D or 2D, find 33 mapped stops, meet seven virtual guides and complete five tours. The desktop and phone views use the same map, routes and directory.
 
-[Desktop view](docs/desktop.png) · [Campus map](docs/campus-map.png) · [Phone view](docs/mobile.png)
+[Character creator](docs/character.png) · [Phone styles](docs/style-mobile.png) · [Map](docs/campus-map.png) · [Walk](docs/desktop.png) · [Aerial](docs/aerial.png) · [Phone map](docs/mobile.png) · [Phone entrance](docs/mobile-entrance.png) · [Guide roster](docs/guides.png)
 
 **Use the routes for virtual orientation only.** The plan gives relative placement. It lacks a scale, north arrow and verified door locations. Headings start at 0° toward the top of the image. Walking times describe the character in the simulation. Confirm physical access and current services with SNSU.
 
@@ -29,26 +29,67 @@ Start the web app in a second terminal.
 npm run dev
 ```
 
-Open the [3D explorer](http://localhost:3000), the [lightweight 2D view](http://localhost:3000/?view=2d), or the [editor](http://localhost:3000/admin). On this Windows workspace the Python environment is already installed. You can also start the API with `.\.venv\Scripts\python.exe -m api.dev` from the project root.
+Open [Map](http://localhost:3000/?view=map), [Walk](http://localhost:3000/?view=walk), [Aerial](http://localhost:3000/?view=aerial), the [lightweight 2D view](http://localhost:3000/?view=2d), or the [editor](http://localhost:3000/admin). On this Windows workspace the Python environment is already installed. You can also start the API with `.\.venv\Scripts\python.exe -m api.dev` from the project root.
 
 The [API docs](http://127.0.0.1:8000/docs) list the available endpoints. Locally, the API creates a SQLite database from the shared content on first launch. With the API offline the web app still uses the bundled directory and client-side A*.
 
 The loopback development launcher generates a private editor token in `.local/admin-token.txt` unless you set `KAMPUS_ADMIN_TOKEN`. Keep this file private. A production API with no configured token rejects all editor requests. The editor manages the directory, guide dialogue, five student guide articles, mission names, badges and ordered stops. It can add and remove missions. Map geometry stays in the versioned trace. Publishing checks for a stale revision before writing. Refresh the explorer to load changes. Progress stays in the browser or app WebView on the device.
 
+## Exploring campus
+
+**Map** opens an angled 3D model of the campus. Drag to pan. Zoom with the wheel, a pinch or the plus and minus buttons. Select a labeled roof or search by name. **Show on map** frames a destination. **Navigate** displays the route from your current position. Use the play button or **Walk here** to start walking.
+
+**Aerial** opens a perspective view. Drag horizontally to orbit or vertically to tilt. Use Shift and drag, the right mouse button or two fingers to pan. The compass realigns the camera with the supplied plan. Select **Fit campus** to reset the framing, or hide the labels for a clear view. Switching out of Walk pauses automatic movement and keeps the route.
+
+**Meet the guides** shows all seven portraits in the order below. Select a portrait to see the [full sprite and introduction](docs/ace.png). Choose **Start the guide tour** to begin at the entrance with Ronie. Meet each guide in the simulation to earn the Campus crew badge.
+
+| Guide | Meeting point |
+| --- | --- |
+| Shane | College Library |
+| Ronie | Main entrance |
+| Kenn | Electrical labs |
+| Cloed | Canteen |
+| Ace | Computer labs |
+| Mj Luis | Central parking |
+| Alexander | Registrar Office |
+
+## Campus passport
+
+Open [Passport](http://localhost:3000/#passport) or press **P**. On a phone, choose a mission to see its route. You can add a nickname with the pencil. [Desktop passport](docs/passport.png) · [Phone route](docs/passport-mobile.png) · [Stamp collection](docs/stamps.png)
+
+1. Choose **Start mission** to walk automatically to the first missing stop. To follow a trail yourself, select the stop and choose **Navigate**.
+2. Auto walk checks you in on arrival. When walking manually, tap a nearby marker or press **E**. Reading a destination from a distance leaves the visit unchecked. Shared stops count toward every matching mission.
+3. Choose **Next** to walk to the following stop. You can leave at any time and use **Continue mission** to resume at your first missing stop.
+4. Visiting all stops earns the route badge. Choose **Take stamp challenge** and answer the campus question to stamp your passport. You can retry and review the stops.
+5. **My stamps** shows the dated collection. Select any stamp to revisit the mission.
+
+The nickname, visits and stamps stay in the current browser or mobile WebView. Clearing site data removes them. Visits from earlier versions still count. Renaming a mission preserves its stamp. Changing its ordered stop list creates a new challenge. Custom missions use a question about their first stop.
+
+## Your character
+
+On your first visit, choose Curious, Outgoing, Creative, Driven, Thoughtful or Easygoing. Each personality starts with a different outfit, expression and idle pose. **Style** lets you adjust hair, skin tone, clothing, build and accessories. The dice button shuffles the look while keeping your personality, build and skin tone. Drag the preview to turn or try the walk and run animations. The lightweight 2D view uses a portrait.
+
+Select **Enter campus** to save. Your optional nickname appears on your passport. Reopen **Edit character** from Menu or Settings or [open the character screen directly](http://localhost:3000/?view=walk#character). Returning players keep their passport visits and stamps when they change their character. Your character and progress stay in the current browser or app WebView.
+
 ## First walk
 
-Start at the entrance between the two rows of numbered spaces. Approach Maya and press E, or select her marker and choose **Walk here**. Open the next stop to follow the tour. **Navigate** draws a route and the play control starts walking. Moving manually takes over. Visit Maya, the right Student Center wing, Registrar Office, College Library and Medical Clinic to earn the Campus explorer badge.
+Walk opens with a street view of the main entrance. Choose **Walk through the gate**, move, or drag the scene to bring the camera behind your character. Click or tap open ground in Walk or on the 2D map to walk there. Select a new spot to redirect, use the stop button, or take over with manual controls. To return, select **Main entrance** on the map or in search results and choose **Start at main entrance**.
 
-Open **Map** to select a numbered stop, zoom, drag the enlarged plan or fit the full site. **Directory** lists places and student guide articles. Switch missions to explore student services, laboratories and the upper section of the plan.
+Approach Ronie and press E, or select the guide marker and choose **Walk here**. Open the next stop to follow the tour. **Navigate** draws a route and the play control starts walking. Moving manually takes over. Visit Ronie, the right Student Center wing, Registrar Office, College Library and Medical Clinic to earn the Campus explorer badge.
+
+Open **Menu → Campus plan** for the numbered plan. **Directory** lists places and student guide articles. Switch missions to explore student services, laboratories and the upper section of the plan.
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
-| Move or run | WASD and Shift | Joystick and hold footprints |
-| Look around | Drag, left and right arrows | Swipe the scene |
+| Walk to a spot | Click the ground | Tap the ground |
+| Move or run | Arrow keys or WASD, hold Shift to run | Joystick, hold footprints to run |
+| Look around | Drag or turn with J and L | Swipe the scene |
 | Zoom or recenter | Scroll or R | Return to start in Settings |
 | Interact | E or select a marker | Tap a marker or prompt |
-| Map, missions, directory | M, P, I | Bottom menu |
-| Search and settings | / and Escape | Top controls |
+| Campus plan, passport, directory | M, P, I | Menu or Passport |
+| Search and settings | / and Escape (stops automatic walking first) | Top controls |
+
+In browsers with standard gamepad support, move with the left stick and look with the right stick. Hold the right trigger to run. Press the bottom face button to interact with the closest stop.
 
 The graphics setting controls detail and resolution. Automatic mode reduces them on small screens and after sustained slow frames. Opening the 2D URL bypasses Three.js and Rapier. If WebGL fails, the app switches to the SVG map. The 2D mode supports the same routes, missions, and discovery rules.
 
@@ -78,18 +119,22 @@ Set `EXPO_PUBLIC_CAMPUS_URL` in `apps/mobile/.env` to the accessible web origin 
 | `apps/mobile` | NativeWind and Reanimated Expo shell with WebView recovery |
 | `api` | FastAPI, SQLAlchemy, Pydantic, Alembic and NetworkX |
 
-The procedural models and generated materials use no externally hosted model files. The prototype uses repeated geometry, merged character parts, distance-based detail for plants, signs and trim, real-time shadows on high, a cached campus shadow map on low, and character contact shadows. There is no Blender or Mixamo asset pack, baked lightmap, Draco or KTX2 export, or R2 upload in this version.
+The procedural models and generated materials use no externally hosted model files. The two overview cameras share an instanced model drawn on demand. The roofs, landscaping, cars and surroundings are illustrative. The overview and walk models derive from the same trace. The prototype uses repeated geometry, merged character parts, distance-based detail for plants, signs and trim, real-time shadows on high, a cached campus shadow map on low, and character contact shadows. There is no Blender or Mixamo asset pack, baked lightmap, Draco or KTX2 export, or R2 upload in this version.
 
 ### Maintaining the campus plan
+
+Map, Aerial and Walk share the entrance model in `apps/web/scene/entrance.ts`. The campus plan sets the passage location and width. The façade heights and details are estimates from the supplied street view. The supplied SNSU seal appears on signs, characters and the interface. The web texture lives in `apps/web/public/snsu-seal.png`, with icon sizes in `apps/web/app` and native assets in `apps/mobile/assets`.
 
 The original reference was a 411 × 614 pixel image supplied in the conversation. The drawing in `packages/world/trace.mjs` records the trace. Run `npm run map` after changing that file and commit the regenerated `layout.json` with it. A point at pixel `[x,y]` becomes `[(x-202)/4,(y-308)/4]` in the model. Positive x points right and positive z points down the plan. These are game units. Rectangles in the trace use left, top, right and bottom. The generated rectangles hold center x, center z, width and depth.
 
 - The entrance approach is at pixel [202,605]. The player starts just inside at [202,595]. The two Student Center wings sit on opposite sides of the central obstruction. The three computer labs and Registrar Office face the next corridor.
 - Striped parking occupies the center. The management and cash office row is to the left. Exit Gate 2 is on the slanted Magallanes side. The upper half contains the Canteen, College Library, clinic, Garage, labs and teaching blocks.
 - The 93 rectangular sections subdivide the drawing for rendering and collision checks. They do not represent 93 separate buildings. Small or unreadable rooms have no individual directory listing. The style, signs, floor counts, trees and virtual guides are illustrative.
-- The walking graph follows open areas in the plan. Its 33 location stops and two guides sit at virtual approach points. The trace does not establish that a corridor, door or accessible entrance is open. Check entrances, dimensions, elevations and the route network with campus staff before using the model for physical directions.
+- The walking graph follows open areas in the plan. Its 33 location stops and seven guides sit at virtual approach points. The trace does not establish that a corridor, door or accessible entrance is open. Check entrances, dimensions, elevations and the route network with campus staff before using the model for physical directions.
 
-The layout ID scopes progress on the device. Database row 2 holds this plan's content and leaves the earlier preview row untouched. Use a new ID, content row and Alembic revision for an incompatible map. The PostGIS migration indexes the rectangle outlines with SRID 0. Keep the migration snapshot independent of future layout changes.
+The guide portraits in `apps/web/public/guides` use frames 1–6 and 8 of the supplied sheet. Ace keeps the computer lab stop's original ID (`bob`) so existing routes and saved visits still work. The roster order in `apps/web/lib/guides.ts` is independent of the tour route. The roof colors in `apps/web/scene/materials.ts` apply to all three 3D views.
+
+The layout ID scopes progress on the device. Database row 3 holds the seven-guide content. Earlier rows remain intact. Custom edits to the older two-guide directory stay in row 2. Use a new ID, content row and Alembic revision for an incompatible map. The PostGIS migration indexes the rectangle outlines with SRID 0. Keep the migration snapshot independent of future layout changes.
 
 ### Orientation sources
 

@@ -1,6 +1,6 @@
 import "./global.css";
 import { useEffect, useRef, useState } from "react";
-import { BackHandler, Linking, Platform, Pressable, Text, View } from "react-native";
+import { BackHandler, Image, Linking, Platform, Pressable, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -27,25 +27,36 @@ function Campus() {
   if (!base || error)
     return (
       <Animated.View entering={FadeIn} className="flex-1 justify-center items-center p-8">
-        <Text className="text-2xl font-bold text-emerald-900">KampusKonek</Text>
-        <Text className="mt-4 text-center text-emerald-950">
+        <Image
+          source={require("./assets/snsu-seal.png")}
+          accessibilityLabel="SNSU seal"
+          style={{ width: 96, height: 96, marginBottom: 16 }}
+        />
+        <Text className="text-2xl font-bold text-[#152b25]">KampusKonek</Text>
+        <Text className="mt-4 text-base text-center text-[#4c615a]">
           {!base
             ? "Set EXPO_PUBLIC_CAMPUS_URL before building."
             : "Campus unavailable. Check your connection and try again."}
         </Text>
         {base && (
-          <View className="flex-row gap-3 mt-6">
+          <View className="flex-row gap-2 mt-6">
             {[false, true].map((mode) => (
               <Pressable
                 key={String(mode)}
-                className="rounded-2xl bg-emerald-800 p-4"
+                className={mode ? "rounded-2xl bg-[#edf1ef] p-4" : "rounded-2xl bg-[#00644c] p-4"}
                 onPress={() => {
                   setFlat(mode);
                   retry((n) => n + 1);
                   setError(false);
                 }}
               >
-                <Text className="font-bold text-white">{mode ? "Open 2D map" : "Retry"}</Text>
+                <Text
+                  className={
+                    mode ? "text-base font-bold text-[#152b25]" : "text-base font-bold text-white"
+                  }
+                >
+                  {mode ? "Open 2D map" : "Retry"}
+                </Text>
               </Pressable>
             ))}
           </View>

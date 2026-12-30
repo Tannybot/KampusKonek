@@ -8,12 +8,12 @@ import {
   ChevronUp,
   Flag,
   LogOut,
-  MessageCircleMore,
   Plus,
   Save,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Portrait } from "@/components/Portrait";
 import { isGuide, type Content } from "@/lib/game";
 import "./admin.css";
 type Data = Content & { revision: number };
@@ -70,11 +70,11 @@ export default function Admin() {
   return (
     <main className="admin">
       <header>
-        <img src="/icon.svg" width={36} alt="" />
+        <img src="/snsu-seal.png" width={48} height={48} alt="SNSU seal" />
         <strong>KampusKonek</strong>
         <span>Administration</span>
         <a href="/">
-          <ArrowLeft size={16} />
+          <ArrowLeft />
           Explore
         </a>
         {data && (
@@ -87,7 +87,7 @@ export default function Admin() {
               select("entrance");
             }}
           >
-            <LogOut size={19} />
+            <LogOut />
           </button>
         )}
       </header>
@@ -118,7 +118,7 @@ export default function Admin() {
           <nav>
             <h2>Buildings &amp; guides</h2>
             {data.places.map((p) =>
-              item(p.id, p.name, isGuide(p.id) ? <MessageCircleMore /> : <BookOpen />),
+              item(p.id, p.name, isGuide(p.id) ? <Portrait id={p.id} /> : <BookOpen />),
             )}
             <h2>Student guide</h2>
             {data.articles.map((p) => item(p.id, p.name, <BookOpen />))}
@@ -130,7 +130,7 @@ export default function Admin() {
                 edit({
                   missions: [
                     ...data.missions,
-                    { id, name: "New tour", steps: ["maya"], badge: "New badge" },
+                    { id, name: "New tour", steps: ["ronie"], badge: "New badge" },
                   ],
                 });
                 select(id);
@@ -229,7 +229,7 @@ export default function Admin() {
                         disabled={mission.steps.length === 1}
                         onClick={() => steps(mission.steps.filter((v) => v !== s))}
                       >
-                        <Trash2 size={17} />
+                        <Trash2 />
                       </button>
                     </div>
                   ))}
@@ -254,7 +254,7 @@ export default function Admin() {
                   {data.missions.length > 1 && (
                     <button
                       type="button"
-                      className="mt-5 text-red-800"
+                      className="remove-mission"
                       onClick={() => {
                         edit({ missions: data.missions.filter((m) => m.id !== selected) });
                         select("entrance");
@@ -268,11 +268,11 @@ export default function Admin() {
             </fieldset>
             <div className="publish">
               <Button disabled={pending || status === "Changes published"}>
-                <Save size={17} />
+                <Save />
                 Publish
               </Button>
               <p role="status">
-                {status === "Changes published" && <Check size={15} />}
+                {status === "Changes published" && <Check />}
                 {status || "Revision " + data.revision}
               </p>
             </div>

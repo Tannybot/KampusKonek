@@ -1,17 +1,25 @@
 import { useState } from "react";
+import Passport from "./Passport";
+import { progress } from "@/lib/passport";
+import { Portrait } from "./Portrait";
+import { guideOrder } from "@/lib/guides";
+import { BookOpen, Map, Settings2, Users, Compass, View } from "lucide-react";
+import { editCharacter, locate, switchView } from "@/lib/game";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
 import {
   ArrowLeft,
+  UserRoundPen,
   ArrowUpRight,
   Check,
+  ChevronDown,
   ChevronRight,
   Footprints,
   MapPin,
-  MessageCircleMore,
   Navigation,
   Search,
-  Trophy,
+  BookMarked,
+  Stamp,
   X,
 } from "lucide-react";
 import {
@@ -27,6 +35,7 @@ import {
   read,
   respawn,
   save,
+  trackMission,
   useGame,
   type Panel,
   type Quality,
@@ -37,11 +46,13 @@ import CampusMap from "./Map";
 import { Button } from "./ui/button";
 
 const titles = {
-  map: "Campus map",
+  map: "Campus plan",
+  guides: "Meet the guides",
+  menu: "SNSU Main Campus",
   directory: "Directory",
   search: "Search campus",
   place: "",
-  missions: "Missions",
+  missions: "Campus passport",
   settings: "Settings",
   help: "Controls",
 };
@@ -69,34 +80,31 @@ function Directory({ map = false }: { map?: boolean }) {
         </div>
       )}
       <label className="field">
-        <Search size={18} />
+        <Search />
         <input
+          aria-label={map ? "Find a place" : "Search campus"}
           autoFocus={panel === "search"}
           placeholder={map ? "Find a place…" : "Search campus…"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
-      {!results.length && (!topics.length || map) && <p>No matches. Try “Registrar” or “Maya”.</p>}
+      {!results.length && (!topics.length || map) && <p>No matches. Try “Registrar” or “Ronie”.</p>}
       <div className="listing">
         {(!guide || q) &&
           results.map(({ name, category, id }) => (
             <button className="row" key={id} onClick={() => details(id)}>
-              <span className="thumb">
-                {isGuide(id) ? (
-                  <MessageCircleMore size={20} />
-                ) : map ? (
-                  planNumber(id)
-                ) : (
-                  <MapPin size={19} />
-                )}
-              </span>
+              {isGuide(id) ? (
+                <Portrait id={id} />
+              ) : (
+                <span className="thumb">{map ? planNumber(id) : <MapPin />}</span>
+              )}
               <span>
                 {name}
-                {visited.includes(id) && <Check className="inline ml-1 text-green-700" size={14} />}
+                {visited.includes(id) && <Check className="visit-check" />}
                 <small>{category}</small>
               </span>
-              <ChevronRight size={16} />
+              <ChevronRight />
             </button>
           ))}
         {!map && (guide || q) && !!topics.length && (
@@ -104,13 +112,16 @@ function Directory({ map = false }: { map?: boolean }) {
             {q && <h3>Student guide</h3>}
             {topics.map((p) => (
               <details className="topic" key={p.id}>
-                <summary>{p.name}</summary>
+                <summary>
+                  {p.name}
+                  <ChevronDown />
+                </summary>
                 <p>{p.description}</p>
                 <p>{p.detail}</p>
                 {p.url && (
                   <a href={p.url} className="external" target="_blank" rel="noreferrer">
                     {p.id === "resources" ? "CHED directory" : "Visit SNSU"}
-                    <ArrowUpRight size={15} />
+                    <ArrowUpRight />
                   </a>
                 )}
               </details>
@@ -121,15 +132,102 @@ function Directory({ map = false }: { map?: boolean }) {
     </div>
   );
 }
-function Place() {
+function GuidePanel() {
+  const { content, visited } = useGame();
+  const people = guideOrder.map((id) => content.places.find((p) => p.id === id)!);
+  const met = people.filter((p) => visited.includes(p.id)).length;
+  const mission = content.missions.find((m) => m.id === "meet");
+  return (
+    <>
+      <div className="meet-progress">
+        <span>{met === people.length ? "You’ve met everyone!" : "Meet each guide on campus"}</span>
+        <b>
+          {met} / {people.length}
+        </b>
+      </div>
+      {people.map((p) => (
+        <button key={p.id} className="row guide-row" onClick={() => details(p.id)}>
+          <Portrait id={p.id} />
+          <span>
+            {p.name}
+            <small>{p.category.split(" · ").at(-1)}</small>
+          </span>
+          {visited.includes(p.id) && <Check />}
+          <ChevronRight />
+        </button>
+      ))}
+      {mission && mission.steps.some((id) => !visited.includes(id)) && (
+        <Button
+          className="guide-start"
+          onClick={() => {
+            trackMission(mission.id);
+            details(mission.steps.find((id) => !visited.includes(id))!);
+          }}
+        >
+          <Footprints />
+          {met ? "Continue" : "Start"} the guide tour
+        </Button>
+      )}
+    </>
+  );
+}
+function MainMenu() {
+  const { flat, unavailable } = useGame();
+  return (
+    <>
+      <button className="row" onClick={editCharacter}>
+        <span className="thumb">
+          <UserRoundPen />
+        </span>
+        Edit character
+        <ChevronRight />
+      </button>
+      {(
+        [
+          ["guides", "Meet the guides", Users],
+          ["missions", "Passport · Missions", BookMarked],
+          ["directory", "Directory", BookOpen],
+          ["map", "Campus plan", Map],
+          ["settings", "Settings", Settings2],
+          ["help", "Controls", Compass],
+        ] as const
+      ).map(([panel, name, Icon]) => (
+        <button key={panel} className="row" onClick={() => open(panel)}>
+          <span className="thumb">
+            <Icon />
+          </span>
+          {name}
+          <ChevronRight />
+        </button>
+      ))}
+      {!unavailable && (
+        <button className="row" onClick={() => switchView(flat ? "map" : "2d")}>
+          <span className="thumb">
+            <View />
+          </span>
+          {flat ? "3D map" : "Lightweight 2D map"}
+          <ChevronRight />
+        </button>
+      )}
+    </>
+  );
+}
+function Place({ passport }: { passport: (id: string) => void }) {
   const g = useGame(),
     { position, selected, content } = g;
   const place = content.places.find((p) => p.id === selected)!;
   const here = inRange(position, selected);
   const path = route(layout, position, selected);
-  const { next } = active(g);
+  const { mission, next } = active(g);
+  const checkpoint =
+    here &&
+    [mission, ...content.missions.filter((m) => m !== mission)].find(
+      (m) => m.steps.includes(selected) && !progress(m, g.visited, g.stamps).date,
+    );
+  const checkIn = checkpoint && progress(checkpoint, g.visited, g.stamps);
   return (
     <div className="details">
+      {isGuide(selected) && <Portrait id={selected} />}
       <div className="subtitle">
         {place.category} ·{" "}
         {here
@@ -138,23 +236,53 @@ function Place() {
             ? travelTime(lengthOf(path)) + " auto walk"
             : "Off route"}
       </div>
-      <p>{place.description}</p>
+      <p className={isGuide(selected) ? "greeting" : ""}>{place.description}</p>
       <p>{place.detail}</p>
       {place.url && (
         <a className="external" href={place.url} target="_blank" rel="noreferrer">
-          {selected === "resources" ? "CHED directory" : "Visit SNSU"} <ArrowUpRight size={16} />
+          {selected === "resources" ? "CHED directory" : "Visit SNSU"} <ArrowUpRight />
         </a>
       )}
+      {!g.flat && (
+        <button className="show-here" onClick={() => locate(selected)}>
+          <MapPin />
+          Show on map
+        </button>
+      )}
+      {checkpoint && checkIn && (
+        <button className="checkin-strip" onClick={() => passport(checkpoint.id)}>
+          <Stamp />
+          <span>
+            <b>{checkIn.next ? "Passport check-in" : "Take stamp challenge"}</b>
+            <small>
+              {checkpoint.name} · {checkIn.count}/{checkpoint.steps.length} stops
+            </small>
+          </span>
+          <ChevronRight />
+        </button>
+      )}
       <div className="actions">
+        {selected === "entrance" && !g.unavailable && (
+          <Button
+            className="gate-start"
+            onClick={() => {
+              switchView("walk");
+              respawn();
+            }}
+          >
+            <Footprints />
+            Start at main entrance
+          </Button>
+        )}
         {here ? (
           <>
-            {next ? (
-              <Button onClick={() => navigate(next.id)}>
-                <Navigation size={17} />
+            {checkIn && !checkIn.next ? null : next ? (
+              <Button onClick={() => navigate(next.id, true)}>
+                <Navigation />
                 Next · {next.name}
               </Button>
             ) : (
-              <Button onClick={() => open("missions")}>View missions</Button>
+              <Button onClick={() => passport(mission.id)}>View passport</Button>
             )}
             <Button variant="secondary" onClick={() => open(null)}>
               Keep exploring
@@ -162,12 +290,15 @@ function Place() {
           </>
         ) : (
           <>
-            <Button onClick={() => navigate(selected)}>
-              <Navigation size={17} />
+            <Button
+              variant={selected === "entrance" && !g.unavailable ? "secondary" : "default"}
+              onClick={() => navigate(selected)}
+            >
+              <Navigation />
               Navigate
             </Button>
             <Button variant="secondary" onClick={() => navigate(selected, true)}>
-              <Footprints size={17} />
+              <Footprints />
               Walk here
             </Button>
           </>
@@ -176,78 +307,26 @@ function Place() {
     </div>
   );
 }
-function Missions() {
-  const g = useGame(),
-    { content, visited } = g;
-  const [id, setId] = useState(active(g).mission.id);
-  const { mission, next } = active({ ...g, mission: id });
-  return (
-    <>
-      {content.missions.map((m) => {
-        const done = m.steps.filter((s) => visited.includes(s)).length;
-        return (
-          <button
-            className={"mission row " + (m.id === id ? "chosen" : "")}
-            key={m.id}
-            onClick={() => setId(m.id)}
-          >
-            <span className="thumb">
-              <Trophy size={20} />
-            </span>
-            <span>
-              {m.name}
-              <small>
-                {m.badge}
-                {done === m.steps.length ? " · Earned" : ""}
-              </small>
-            </span>
-            <em>
-              {done}/{m.steps.length}
-            </em>
-          </button>
-        );
-      })}
-      <h3>Stops</h3>
-      {mission.steps.map((s, i) => (
-        <button className="step" key={s} onClick={() => details(s)}>
-          <span>{visited.includes(s) ? <Check size={14} /> : i + 1}</span>
-          {content.places.find((p) => p.id === s)?.name}
-          <ChevronRight size={16} />
-        </button>
-      ))}
-      {next ? (
-        <Button
-          className="w-full mt-4"
-          onClick={() => {
-            change({ mission: id });
-            save();
-            navigate(next.id);
-          }}
-        >
-          Guide me to {next.name}
-          <Navigation size={17} />
-        </Button>
-      ) : (
-        <p>All stops discovered. You earned the {mission.badge} badge!</p>
-      )}
-    </>
-  );
-}
 function Settings() {
-  const { flat, quality, showMarkers, unavailable } = useGame();
+  const { flat, quality, showMarkers, unavailable, view } = useGame();
   return (
     <>
+      <button className="row" onClick={editCharacter}>
+        <UserRoundPen />
+        Edit character
+        <ChevronRight />
+      </button>
       <h3>View</h3>
-      <div className="switch">
-        {["3D world", "2D map"].map((name, i) => (
+      <div className="switch view-switch">
+        {["Map", "Walk", "Aerial", "2D map"].map((name, i) => (
           <button
-            disabled={unavailable && !i}
+            disabled={unavailable && i !== 3}
             key={name}
-            aria-pressed={flat === !!i}
+            aria-pressed={
+              i === 3 ? flat : !flat && view === (["map", "walk", "aerial"] as const)[i]
+            }
             onClick={() => {
-              change({ flat: !!i });
-              save();
-              open(null);
+              switchView((["map", "walk", "aerial", "2d"] as const)[i]);
             }}
           >
             {name}
@@ -281,10 +360,14 @@ function Settings() {
               save();
             }}
           >
-            Show nearby markers<em>{showMarkers ? "On" : "Off"}</em>
+            Walk markers<em>{showMarkers ? "On" : "Off"}</em>
           </button>
         </>
       )}
+      <button className="row" onClick={() => open("guides")}>
+        Meet the guides
+        <Users />
+      </button>
       <button className="row" onClick={() => open("help")}>
         Controls &amp; help
         <ChevronRight />
@@ -293,7 +376,6 @@ function Settings() {
         Return to start
         <ChevronRight />
       </button>
-      <p>Explore. Discover. Connect. Belong.</p>
     </>
   );
 }
@@ -301,6 +383,7 @@ export default function Panels() {
   const panel = useGame((s) => s.panel),
     selected = useGame((s) => s.selected);
   const [previous, setPrevious] = useState<Panel>(null);
+  const [page, setPage] = useState("");
   if (!panel) return null;
   const name =
     panel === "place" ? read().content.places.find((p) => p.id === selected)?.name : titles[panel];
@@ -325,59 +408,88 @@ export default function Panels() {
           }}
         >
           <motion.section
-            className={"panel " + (wide ? "wide" : "")}
-            initial={{ opacity: 0, y: 14 }}
+            className={"panel " + (wide ? "wide" : panel === "missions" ? "passport" : "")}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.17 }}
             onClickCapture={() => {
               if (panel !== "place" && panel !== "help") setPrevious(panel);
             }}
           >
-            <header>
-              {(panel === "place" || panel === "help") && previous && (
-                <button aria-label="Back" onClick={() => open(previous)}>
-                  <ArrowLeft size={20} />
-                </button>
-              )}
-              <Dialog.Title>{name}</Dialog.Title>
-              <Dialog.Close aria-label="Close">
-                <X size={20} />
-              </Dialog.Close>
-            </header>
-            <div className="scroll" key={panel}>
-              {wide && (
-                <div className="split">
-                  <CampusMap />
-                  <Directory map />
+            {panel === "missions" ? (
+              <Passport selected={page} select={setPage} />
+            ) : (
+              <>
+                <header>
+                  {(panel === "place" || panel === "help") && previous && (
+                    <button aria-label="Back" onClick={() => open(previous)}>
+                      <ArrowLeft />
+                    </button>
+                  )}
+                  <Dialog.Title>{name}</Dialog.Title>
+                  <Dialog.Close aria-label="Close">
+                    <X />
+                  </Dialog.Close>
+                </header>
+                <div className="scroll" key={panel}>
+                  {wide && (
+                    <div className="split">
+                      <CampusMap />
+                      <Directory map />
+                    </div>
+                  )}
+                  {panel === "menu" && <MainMenu />}
+                  {panel === "guides" && <GuidePanel />}
+                  {panel === "place" && (
+                    <Place
+                      passport={(id) => {
+                        setPage(id);
+                        open("missions");
+                      }}
+                    />
+                  )}
+                  {(panel === "search" || panel === "directory") && <Directory />}
+
+                  {panel === "settings" && <Settings />}
+                  {panel === "help" && (
+                    <>
+                      <p>
+                        Map opens a 3D overview. Drag to pan and pinch or scroll to zoom. In Aerial,
+                        drag to orbit and tilt. Pan with two fingers or Shift and drag. The compass
+                        aligns to the top of the plan.
+                      </p>
+                      <p>
+                        In Walk, click or tap the ground to walk there. Drag to look around, scroll
+                        to zoom and press R to center the camera. You can also tap open ground on
+                        the 2D map.
+                      </p>
+                      <p>
+                        Move with the arrow keys, WASD or the touch joystick. Hold Shift or the
+                        footprints to run. Turn the camera with J and L.
+                      </p>
+                      <p>
+                        On a standard gamepad, move with the left stick and look with the right.
+                        Hold the right trigger to run and press the bottom face button to interact.
+                      </p>
+                      <p>
+                        Press E or tap the prompt near a stop to discover it. Choose Navigate for a
+                        trail or Walk here to move automatically. Moving manually pauses the walk.
+                      </p>
+                      <p>
+                        Headings follow the plan. 0° points to the top of the image. Auto walk times
+                        describe the simulation. Confirm actual entrances and routes on campus.
+                      </p>
+                      <p>
+                        Open your passport to start a mission. Check in at every stop, then answer a
+                        campus question to earn a stamp. Your passport stays on this device.
+                      </p>
+                      <p>M · Campus plan　 P · Passport　 I · Directory　 / · Search</p>
+                    </>
+                  )}
+                  <footer>Based on the SNSU plan · Virtual routes only</footer>
                 </div>
-              )}
-              {panel === "place" && <Place />}
-              {(panel === "search" || panel === "directory") && <Directory />}
-              {panel === "missions" && <Missions />}
-              {panel === "settings" && <Settings />}
-              {panel === "help" && (
-                <>
-                  <p>
-                    Use WASD to move and hold Shift to run. Drag to look around, use the wheel to
-                    zoom and press R to center the camera.
-                  </p>
-                  <p>
-                    On touchscreens, drag the joystick to move, swipe the scene to look around and
-                    hold the footprints to run.
-                  </p>
-                  <p>
-                    Press E or tap the prompt near a stop to discover it. Choose Navigate for a
-                    trail or Walk here to move automatically. Moving manually pauses the walk.
-                  </p>
-                  <p>
-                    Headings follow the plan. 0° points to the top of the image. Auto walk times
-                    describe the simulation. Confirm actual entrances and routes on campus.
-                  </p>
-                  <p>M · Map　 P · Missions　 I · Directory　 / · Search</p>
-                </>
-              )}
-              <footer>Based on the SNSU plan · Virtual routes only</footer>
-            </div>
+              </>
+            )}
           </motion.section>
         </Dialog.Content>
       </Dialog.Portal>
