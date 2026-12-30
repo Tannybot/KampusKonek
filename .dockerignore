@@ -1,0 +1,11 @@
+*
+!pyproject.toml
+!uv.lock
+!api
+!api/**
+!packages
+!packages/world
+!packages/world/**
+!alembic.ini
+**/__pycache__
+**/*.pyc

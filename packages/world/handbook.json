@@ -1,0 +1,42 @@
+[
+  {
+    "id": "welcome",
+    "name": "University overview",
+    "category": "About SNSU",
+    "description": "Surigao del Norte State University is a public university in the Philippines. Its main campus is in Surigao City, with other campuses in Del Carmen, Mainit and Malimono.",
+    "detail": "The university grew from technical and vocational education in the province. See Academic programs in the student guide for examples of fields of study.",
+    "url": "https://snsu.edu.ph/"
+  },
+  {
+    "id": "study",
+    "name": "Academic programs",
+    "category": "Academics",
+    "description": "Interested in building bridges, circuits or software? Explore civil, electrical, electronics and computer engineering, computer science and information technology.",
+    "detail": "These are examples from the university handbook. Confirm the current program list, campus and entry requirements with SNSU before applying.",
+    "url": "https://snsu.edu.ph/"
+  },
+  {
+    "id": "support",
+    "name": "Student services",
+    "category": "Student life",
+    "description": "The Guidance and Counseling Office supports students with personal and academic concerns. Student Affairs can help you get involved in campus life.",
+    "detail": "Ask the library team for research materials or help finding a reference. For questions about your academic record, contact the Registrar.",
+    "url": "https://snsu.edu.ph/"
+  },
+  {
+    "id": "enroll",
+    "name": "Enrollment guide",
+    "category": "Admissions",
+    "description": "Start with the current SNSU admissions notice. Check the application period, prepare the requested credentials and confirm entrance assessment instructions.",
+    "detail": "After admission, confirm your subjects and assessment with the enrollment team. Keep your Certificate of Registration. Requirements can change each intake.",
+    "url": "https://snsu.edu.ph/"
+  },
+  {
+    "id": "resources",
+    "name": "Office directory",
+    "category": "Contacts",
+    "description": "Registrar • Enrollment and student records\nGuidance • Counseling and assessment\nStudent Affairs • Student organizations\nLibrary • Research and borrowing",
+    "detail": "For a referral to the right office, use the main university contact listed by CHED.\nop@snsu.edu.ph",
+    "url": "https://heida.ched.gov.ph/hei-directory/16?page=6"
+  }
+]

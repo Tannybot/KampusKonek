@@ -1,0 +1,23 @@
+{
+  "name": "kampuskonek",
+  "type": "module",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "map": "node packages/world/trace.mjs",
+    "dev": "npm run dev -w @kk/web",
+    "build": "npm run build -w @kk/web",
+    "start": "npm start -w @kk/web",
+    "typecheck": "npm run typecheck -w @kk/web",
+    "api": "python -m api.dev",
+    "test:browser": "playwright test",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "mobile": "npm --prefix apps/mobile start"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1"
+  }
+}

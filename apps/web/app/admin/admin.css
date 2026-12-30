@@ -1,0 +1,134 @@
+.admin {
+  min-height: 100dvh;
+  background: #f3f8f4;
+  font-size: 14px;
+}
+.admin header,
+.admin nav button,
+.admin a,
+.admin .publish,
+.admin [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin header {
+  padding: 18px 5vw;
+  background: white;
+  border-bottom: 1px solid #dcebe5;
+}
+.admin header strong {
+  font-size: 20px;
+  letter-spacing: -1px;
+  font-weight: 820;
+}
+.admin a {
+  margin-left: auto;
+  font-weight: 750;
+}
+.admin .workspace {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 24px;
+  max-width: 1000px;
+  margin: 34px auto;
+  padding: 0 18px;
+}
+.admin nav,
+.admin form {
+  align-self: start;
+  border: 1px solid #dce8e1;
+  background: white;
+  border-radius: 20px;
+  padding: 26px;
+}
+.admin .login {
+  max-width: min(420px, 94vw);
+  margin: 10vh auto;
+}
+.admin h1 {
+  font-size: 24px;
+  font-weight: 810;
+  letter-spacing: -0.85px;
+  margin-bottom: 18px;
+}
+.admin h2 {
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  color: #57756b;
+  font-weight: 800;
+  margin: 18px 0 9px;
+  text-transform: uppercase;
+}
+.admin nav {
+  max-height: 75dvh;
+  overflow-y: auto;
+  padding: 15px;
+}
+.admin nav button {
+  width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  text-align: left;
+  font-weight: 700;
+}
+.admin nav svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.admin nav button:hover,
+.admin .current {
+  background: #def5e9;
+  color: #116549;
+}
+.admin label {
+  display: block;
+  text-transform: capitalize;
+  font-weight: 770;
+  margin-bottom: 20px;
+}
+.admin input,
+.admin textarea,
+.admin select {
+  display: block;
+  margin-top: 7px;
+  width: 100%;
+  border: 1px solid #ccded5;
+  padding: 11px 13px;
+  text-transform: none;
+  border-radius: 10px;
+  line-height: 1.5;
+  font-weight: 550;
+  font-size: 15px;
+}
+.admin textarea {
+  min-height: 126px;
+}
+.admin .publish {
+  margin-top: 24px;
+}
+.admin [role="status"] {
+  font-size: 13px;
+  font-weight: 670;
+  color: #146149;
+}
+.admin .login p {
+  margin-top: 12px;
+}
+@media (max-width: 690px) {
+  .admin .workspace {
+    display: block;
+  }
+  .admin nav {
+    margin-bottom: 14px;
+    max-height: 200px;
+    overflow: auto;
+  }
+  .admin header span {
+    display: none;
+  }
+  .admin form {
+    padding: 16px;
+  }
+}

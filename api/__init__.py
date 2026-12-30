@@ -1,0 +1,1 @@
+"""KampusKonek shared campus service."""

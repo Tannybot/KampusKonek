@@ -1,0 +1,276 @@
+{
+  "places": [
+    {
+      "id": "maya",
+      "name": "Maya",
+      "category": "Campus guide",
+      "description": "Welcome to SNSU! I’m Maya. The two Student Center wings are straight ahead. Let’s find the Registrar, the College Library and the Medical Clinic together.",
+      "detail": "Choose the next stop for a gold trail. Tap the play icon if you’d like me to lead the way."
+    },
+    {
+      "id": "entrance",
+      "name": "Entrance only",
+      "category": "Gate",
+      "description": "This is the entrance marked at the bottom of the campus plan, between two rows of numbered spaces.",
+      "detail": "Walk toward the Student Center wings to enter campus. Exit Gate 2 is on the Magallanes side."
+    },
+    {
+      "id": "student-west",
+      "name": "Student Center · Left wing",
+      "category": "Student life",
+      "description": "Facing into campus from the entrance, this is the Student Center on your left.",
+      "detail": "The Computer Lab 1–3 row is directly behind this wing. The other Student Center wing sits across the central passage."
+    },
+    {
+      "id": "student-east",
+      "name": "Student Center · Right wing",
+      "category": "Student life",
+      "description": "This Student Center is on the right as you enter campus.",
+      "detail": "The Registrar Office is in the row behind this wing. Look for the open passage between the two centers."
+    },
+    {
+      "id": "registrar",
+      "name": "Registrar Office",
+      "category": "Student records",
+      "description": "Ask the Registrar about enrollment, registration records and your Certificate of Registration.",
+      "detail": "The office is on the right end of the row behind the Student Center. Check the latest SNSU notice for enrollment dates and requirements.",
+      "url": "https://snsu.edu.ph/"
+    },
+    {
+      "id": "lab-1",
+      "name": "Computer Lab 1",
+      "category": "Academics",
+      "description": "The first of three adjacent computer laboratories on the plan, at the left end of the row.",
+      "detail": "Look behind the left Student Center wing. Check the room number on your class schedule."
+    },
+    {
+      "id": "lab-2",
+      "name": "Computer Lab 2",
+      "category": "Academics",
+      "description": "The middle computer laboratory in the row behind the Student Center.",
+      "detail": "Computer Lab 1 and Computer Lab 3 are on either side."
+    },
+    {
+      "id": "lab-3",
+      "name": "Computer Lab 3",
+      "category": "Academics",
+      "description": "The third computer laboratory is at the end nearest HRD.",
+      "detail": "The two other computer labs continue toward the office corridor."
+    },
+    {
+      "id": "hrd",
+      "name": "HRD",
+      "category": "Offices",
+      "description": "HRD is marked between the computer labs and the Registrar section of the same row.",
+      "detail": "Use the corridor along the bottom edge of the parking area."
+    },
+    {
+      "id": "cashier",
+      "name": "Cashier",
+      "category": "Student services",
+      "description": "Ask the Cashier about payment procedures and official receipts.",
+      "detail": "The Cashier is in the left office row near Finance. Confirm charges with SNSU before making any payment."
+    },
+    {
+      "id": "finance",
+      "name": "Finance",
+      "category": "Offices",
+      "description": "Finance is shown between the Cashier and the larger management office block.",
+      "detail": "Use the corridor along the left of the central court."
+    },
+    {
+      "id": "guidance",
+      "name": "Guidance",
+      "category": "Student services",
+      "description": "Ask Guidance about counseling and student support.",
+      "detail": "On the plan this office is in the left-hand row, between the Cashier area and Supply."
+    },
+    {
+      "id": "supply",
+      "name": "Supply",
+      "category": "Offices",
+      "description": "Supply appears below Guidance, across the corridor from the computer labs.",
+      "detail": "Use the side passage beside Computer Lab 1."
+    },
+    {
+      "id": "office",
+      "name": "Management / President Office",
+      "category": "Administration",
+      "description": "The plan places the management and president office block below the Canteen.",
+      "detail": "It faces the long office corridor at the left of the central court."
+    },
+    {
+      "id": "conference",
+      "name": "Conference Room",
+      "category": "Meeting rooms",
+      "description": "The conference room is on the right of the storage and stock room row.",
+      "detail": "It faces the open parking area, opposite the row with HRD and the Registrar."
+    },
+    {
+      "id": "stock",
+      "name": "Stock Room",
+      "category": "Facilities",
+      "description": "This room appears between Storage and the Conference Room.",
+      "detail": "Use the virtual approach along the central court. The plan does not specify access permissions."
+    },
+    {
+      "id": "exit",
+      "name": "Exit Gate 2",
+      "category": "Gate",
+      "description": "The plan marks Exit Gate 2 on the right side, along Magallanes.",
+      "detail": "It is beside the central parking area. Follow posted gate instructions on campus."
+    },
+    {
+      "id": "library",
+      "name": "College Library",
+      "category": "Learning resources",
+      "description": "Ask the library team for help finding books, references and research materials.",
+      "detail": "The College Library occupies the long central block between the HM area and the garage. Its lower end faces the corridor by the clinic."
+    },
+    {
+      "id": "clinic",
+      "name": "Medical Clinic",
+      "category": "Student services",
+      "description": "The Medical Clinic is in the row below the garage, between the library and SAC.",
+      "detail": "The Testing Room is marked nearby. Check the clinic’s posted hours on campus."
+    },
+    {
+      "id": "sac",
+      "name": "SAC",
+      "category": "Student life",
+      "description": "SAC is at the Magallanes end of the clinic row.",
+      "detail": "The plan shows the Testing Room to its left and the garage directly above."
+    },
+    {
+      "id": "canteen",
+      "name": "Canteen",
+      "category": "Dining",
+      "description": "The Canteen sits at the left end of the library corridor, beside HM.",
+      "detail": "The management office block is across the passage. Check posted food service hours when you visit."
+    },
+    {
+      "id": "hm",
+      "name": "HM",
+      "category": "Academics",
+      "description": "The HM rooms are between the Canteen and the narrow passage beside the library.",
+      "detail": "The blue BSC rectangle is beside this block on the supplied plan."
+    },
+    {
+      "id": "bsc",
+      "name": "BSC",
+      "category": "Campus facilities",
+      "description": "BSC is the small blue space marked beside HM.",
+      "detail": "The approach is on the passage along the left side of the College Library."
+    },
+    {
+      "id": "garage",
+      "name": "Garage",
+      "category": "Facilities",
+      "description": "The large Garage footprint is immediately to the right of the library, above the clinic and SAC.",
+      "detail": "The tour approaches from the COT-03 side. Observe any vehicle and staff access restrictions."
+    },
+    {
+      "id": "cot03",
+      "name": "COT-03",
+      "category": "Academics",
+      "description": "COT-03 identifies the row of smaller rooms above the garage.",
+      "detail": "The route leads to the shared corridor. Individual room inscriptions are too small to distinguish reliably."
+    },
+    {
+      "id": "dd-tech",
+      "name": "DD Tech. Room",
+      "category": "Academics",
+      "description": "The DD Tech. Room is marked on the Magallanes edge of the automotive block.",
+      "detail": "Look for the room at the upper right of the plan."
+    },
+    {
+      "id": "housekeeping",
+      "name": "Housekeeping",
+      "category": "Academics",
+      "description": "The Housekeeping space is below the Electrical Engineering Laboratory.",
+      "detail": "Follow the passage between the electrical and kitchen blocks."
+    },
+    {
+      "id": "electrical",
+      "name": "Electrical Engineering Laboratory",
+      "category": "Academics",
+      "description": "This long laboratory block runs along the upper left edge of the plan, below Faculty.",
+      "detail": "The entrance approach is on the side facing the kitchens. Check with your instructor before entering."
+    },
+    {
+      "id": "faculty",
+      "name": "Faculty",
+      "category": "Offices",
+      "description": "The Faculty room is at the top left of the plan.",
+      "detail": "The Electrical Engineering Laboratory extends along the same side below it."
+    },
+    {
+      "id": "kitchen",
+      "name": "Cold Kitchen",
+      "category": "Academics",
+      "description": "The Cold Kitchen occupies the left side of the kitchen block.",
+      "detail": "It is across the passage from Electrical Engineering and next to the Hot Kitchen."
+    },
+    {
+      "id": "hot",
+      "name": "Hot Kitchen",
+      "category": "Academics",
+      "description": "The Hot Kitchen occupies the right side of the kitchen block.",
+      "detail": "The passage separates this block from the automotive laboratory and the library."
+    },
+    {
+      "id": "cot21",
+      "name": "Electrical · COT-21",
+      "category": "Academics",
+      "description": "This electrical room is below the kitchen block on the plan.",
+      "detail": "COT-22 is the neighboring electrical room to the right."
+    },
+    {
+      "id": "cot22",
+      "name": "Electrical · COT-22",
+      "category": "Academics",
+      "description": "This electrical room is beneath the Hot Kitchen.",
+      "detail": "It is the room nearer the passage alongside the College Library."
+    },
+    {
+      "id": "auto",
+      "name": "Automotive Technology Laboratory",
+      "category": "Academics",
+      "description": "The Automotive Technology Laboratory occupies the upper portion of the campus plan.",
+      "detail": "The plan also shows the Tool Room and the DD Tech. Room in this block. Follow your instructor’s laboratory access guidelines."
+    },
+    {
+      "id": "nico",
+      "name": "Nico",
+      "category": "Campus guide",
+      "description": "I’m Nico. From here you can find Exit Gate 2 on the Magallanes side, or follow the corridor to the College Library.",
+      "detail": "Open the directory to choose a destination. Switch to the student guide tab for enrollment, academic programs and office contacts."
+    }
+  ],
+  "missions": [
+    {
+      "id": "freshman",
+      "name": "Freshman tour",
+      "badge": "Campus explorer",
+      "steps": ["maya", "student-east", "registrar", "library", "clinic"]
+    },
+    {
+      "id": "services",
+      "name": "Student essentials",
+      "badge": "Ready to enroll",
+      "steps": ["guidance", "cashier", "registrar", "nico", "exit"]
+    },
+    {
+      "id": "studies",
+      "name": "Labs and learning",
+      "badge": "Lab explorer",
+      "steps": ["lab-1", "lab-2", "lab-3", "library", "auto"]
+    },
+    {
+      "id": "north",
+      "name": "Beyond the library",
+      "badge": "Campus navigator",
+      "steps": ["canteen", "housekeeping", "electrical", "faculty", "kitchen", "hot"]
+    }
+  ]
+}

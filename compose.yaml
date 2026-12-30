@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: kampus
+      POSTGRES_DB: kampus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a local .env file}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kampus -d kampus"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    volumes:
+      - campus-data:/var/lib/postgresql/data
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://kampus:${POSTGRES_PASSWORD}@db:5432/kampus
+      KAMPUS_ADMIN_TOKEN: ${KAMPUS_ADMIN_TOKEN:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+volumes:
+  campus-data: {}

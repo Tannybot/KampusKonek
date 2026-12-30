@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "KampusKonek",
+    "slug": "kampuskonek",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ph.kampuskonek.app"
+    },
+    "android": {
+      "package": "ph.kampuskonek.app",
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "INTERNET"
+      ]
+    }
+  }
+}
