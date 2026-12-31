@@ -16,7 +16,7 @@ import {
   Navigation,
   Play,
   X,
-} from "lucide-react";
+} from "@/components/Icons";
 import {
   cameraCommand,
   change,
@@ -82,7 +82,7 @@ export default function ExplorerTools() {
         <span>Menu</span>
       </button>
       <div className="atlas-actions">
-        <button className="guide-invite" onClick={() => open("guides")}>
+        <button className="guide-invite glass" onClick={() => open("guides")}>
           <span>
             {guideOrder.slice(0, 3).map((id) => (
               <Portrait key={id} id={id} />
@@ -91,7 +91,7 @@ export default function ExplorerTools() {
           Meet the guides
         </button>
         <button
-          className="passport-launch"
+          className="passport-launch glass"
           onClick={() => open("missions")}
           aria-label="Passport"
           title="Missions and stamps (P)"

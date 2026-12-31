@@ -4,7 +4,7 @@
 
 An interactive orientation game for Surigao del Norte State University Main Campus in Surigao City. Explore the supplied campus plan in 3D or 2D, find 33 mapped stops, meet seven virtual guides and complete five tours. The desktop and phone views use the same map, routes and directory.
 
-[Character creator](docs/character.png) · [Phone styles](docs/style-mobile.png) · [Map](docs/campus-map.png) · [Walk](docs/desktop.png) · [Aerial](docs/aerial.png) · [Phone map](docs/mobile.png) · [Phone entrance](docs/mobile-entrance.png) · [Guide roster](docs/guides.png)
+[Character creator](docs/character.png) · [SNSU blouse and tie](docs/snsu-uniform.png) · [Phone styles](docs/style-mobile.png) · [Map](docs/campus-map.png) · [Walk](docs/desktop.png) · [Aerial](docs/aerial.png) · [Phone map](docs/mobile.png) · [Phone entrance](docs/mobile-entrance.png) · [Guide roster](docs/guides.png)
 
 **Use the routes for virtual orientation only.** The plan gives relative placement. It lacks a scale, north arrow and verified door locations. Headings start at 0° toward the top of the image. Walking times describe the character in the simulation. Confirm physical access and current services with SNSU.
 
@@ -67,7 +67,9 @@ The nickname, visits and stamps stay in the current browser or mobile WebView. C
 
 ## Your character
 
-On your first visit, choose Curious, Outgoing, Creative, Driven, Thoughtful or Easygoing. Each personality starts with a different outfit, expression and idle pose. **Style** lets you adjust hair, skin tone, clothing, build and accessories. The dice button shuffles the look while keeping your personality, build and skin tone. Drag the preview to turn or try the walk and run animations. The lightweight 2D view uses a portrait.
+Choose **Male** or **Female** for the corresponding SNSU uniform. The expand button shows a close-up of the uniform. Drag to rotate, or use the arrows. The preview offers Idle, Walk, Run and Wave. Your personality sets your passport description and the pace of your idle motion.
+
+**Style** changes hair, skin tone, build and accessories. The Outfit arrows also open the casual wardrobe, where fabric colors are editable. The school uniforms keep their SNSU colors. To return to the standard uniform and hairstyle, select the student again. The dice button shuffles style choices while keeping the student, personality, skin tone and build. The lightweight 2D view uses a portrait.
 
 Select **Enter campus** to save. Your optional nickname appears on your passport. Reopen **Edit character** from Menu or Settings or [open the character screen directly](http://localhost:3000/?view=walk#character). Returning players keep their passport visits and stamps when they change their character. Your character and progress stay in the current browser or app WebView.
 
@@ -119,9 +121,17 @@ Set `EXPO_PUBLIC_CAMPUS_URL` in `apps/mobile/.env` to the accessible web origin 
 | `apps/mobile` | NativeWind and Reanimated Expo shell with WebView recovery |
 | `api` | FastAPI, SQLAlchemy, Pydantic, Alembic and NetworkX |
 
-The procedural models and generated materials use no externally hosted model files. The two overview cameras share an instanced model drawn on demand. The roofs, landscaping, cars and surroundings are illustrative. The overview and walk models derive from the same trace. The prototype uses repeated geometry, merged character parts, distance-based detail for plants, signs and trim, real-time shadows on high, a cached campus shadow map on low, and character contact shadows. There is no Blender or Mixamo asset pack, baked lightmap, Draco or KTX2 export, or R2 upload in this version.
+The two overview cameras share an instanced model drawn on demand. The roofs, landscaping, cars and surroundings are illustrative. The overview and walk models derive from the same trace. The campus uses repeated geometry, distance-based detail for plants, signs and trim, real-time shadows on high, a cached campus shadow map on low, and character contact shadows.
+
+The [male](apps/web/public/students/male.glb) and [female](apps/web/public/students/female.glb) student GLBs contain indexed, skinned meshes with embedded textures and six motion clips each. The creator and walking scene share these assets. [Rebuilding and editing the students](tools/students/README.md) covers the rig, wardrobe, preview and visual review. The campus icons in `apps/web/components/Icons.tsx` share a 24-unit SVG grid. Use `PlaceIcon` with a directory ID for walking markers, overview labels and search results.
 
 ### Maintaining the campus plan
+
+The [right-side aerial view](http://localhost:3000/?view=aerial&focus=right-side) looks from the main entrance corner toward Exit Gate 2 along Magallanes. [Preview the model](docs/right-side.png). **Fit campus** returns to the wide view.
+
+The wall segments in `packages/world/site.ts` follow the traced outline. The front opening follows the entrance wings, and the side opening aligns with the Exit Gate 2 approach. Map, Aerial and Walk use `apps/web/scene/perimeter.ts` and `eastWing.ts` for the walls and right-hand buildings. The numbered plan and minimap use the same openings. The ground-floor footprints and campus walking limits are unchanged.
+
+The placement of the curved roof and service wing is an interpretation of the supplied `Right Side.png`. Wall finishes, heights, hidden elevations and roof dimensions are estimates. Adjust the vertical dimensions in `apps/web/scene/site.ts` as measurements become available. The model does not assign an unconfirmed name or use to the wing.
 
 Map, Aerial and Walk share the entrance model in `apps/web/scene/entrance.ts`. The campus plan sets the passage location and width. The façade heights and details are estimates from the supplied street view. The supplied SNSU seal appears on signs, characters and the interface. The web texture lives in `apps/web/public/snsu-seal.png`, with icon sizes in `apps/web/app` and native assets in `apps/mobile/assets`.
 

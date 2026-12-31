@@ -11,7 +11,7 @@ import {
   Plus,
   Save,
   Trash2,
-} from "lucide-react";
+} from "@/components/Icons";
 import { Button } from "@/components/ui/button";
 import { Portrait } from "@/components/Portrait";
 import { isGuide, type Content } from "@/lib/game";

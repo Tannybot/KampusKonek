@@ -24,6 +24,13 @@ test("the seal and the main entrance persist across the map, street view and edi
   await button("Start at main entrance").click();
   await expect(page.locator(".portal-tag")).toBeVisible({ timeout: 30000 });
   await checkSeal();
+  await expect(page.locator(".quest-title")).toBeVisible();
+  await expect(page.locator(".dock")).toBeVisible();
+  const modes = await page.locator(".modes").boundingBox();
+  const minimap = await page.locator(".minimap").boundingBox();
+  const dock = await page.locator(".dock").boundingBox();
+  expect(minimap!.x + minimap!.width).toBeLessThan(modes!.x);
+  expect(modes!.x + modes!.width).toBeLessThan(dock!.x);
   await expect(button("View Ronie").locator("img")).toHaveAttribute("src", "/guides/ronie.webp");
   await page.keyboard.down("w");
   await expect(page.locator(".interact")).toContainText("Ronie");

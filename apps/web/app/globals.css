@@ -94,13 +94,10 @@ textarea::placeholder {
   color: var(--text-secondary);
   opacity: 1;
 }
-.lucide {
-  width: 24px;
-  height: 24px;
+.kk-icon {
   vertical-align: middle;
   color: inherit;
   stroke: currentColor;
-  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   flex: none;
@@ -111,15 +108,11 @@ textarea::placeholder {
   .atlas-search,
   .atlas-menu,
   .atlas-brand,
-  .atlas-actions,
   .camera-tools > div,
   .atlas-route,
   .modes,
   .atlas-hint,
-  .marker,
-  .task,
   .minimap,
-  .compass,
   .run,
   .joystick,
   .zoom-tools,

@@ -3,7 +3,10 @@ import layout from "@world/layout.json";
 
 import { palms, trees, benches, posts } from "./obstacles";
 import { paint, roof } from "./materials";
-import { entrance, frontage } from "./entrance";
+import { entrance } from "./entrance";
+import { isEastWing, isFront } from "@world/site";
+import { campusEdge } from "./perimeter";
+import { site } from "./site";
 function randomStream() {
   let seed = 15921;
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
@@ -118,14 +121,10 @@ export function makeCampus(low: boolean, seal: T.Texture) {
   const len = Math.hypot(end[0] - top[0], end[1] - top[1]);
   box("#797e82", 4.3, 0, 0, 7.8, 0.025, len + 25);
   for (let i = -len / 2; i < len / 2; i += 5) box(cream, 4.3, 0.02, i, 0.09, 0.012, 2.35);
-  for (const [a, b] of [
-    [-len / 2, 11],
-    [20, len / 2],
-  ]) {
-    box(cream, 0.16, 0.28, (a + b) / 2, 0.25, 0.63, b - a);
-    for (let i = a; i < b; i += 0.48) box(dark, 0.16, 1, i, 0.045, 1.3, 0.045);
-    box(green, 0.16, 1.57, (a + b) / 2, 0.09, 0.11, b - a);
-  }
+  box("#bdbbb0", 0.68, 0, 0, 1.36, 0.04, len + 24);
+  box("#eee7d8", 1.36, 0.04, 0, 0.13, 0.1, len + 24);
+  const crossing = (site.exit.z - top[1]) / Math.cos(angle) - len / 2;
+  for (let i = 0; i < 9; i++) box(cream, 1.9 + i * 0.72, 0.034, crossing, 0.36, 0.012, 3.1);
   frame();
   for (const [i, [x, z, w, d]] of layout.parking.entries()) {
     box("#929592", x, 0.017, z, w, 0.053, d);
@@ -173,9 +172,9 @@ export function makeCampus(low: boolean, seal: T.Texture) {
       );
     return labels.get(label)!;
   }
-  world.add(entrance(seal, false));
+  world.add(entrance(seal, false), campusEdge(low));
   for (const [index, b] of layout.buildings.entries()) {
-    if (frontage(b.id)) continue;
+    if (isFront(b.id) || isEastWing(b.id)) continue;
     const [x, z, bw, bd] = b.rect;
     frame(x, 0, z, (b.face * Math.PI) / 2);
     const side = Math.abs(b.face) === 1,
@@ -307,11 +306,6 @@ export function makeCampus(low: boolean, seal: T.Texture) {
     }
     if (!shop && !service) shade(0, f, w + 1, 1.5);
   }
-  frame(43.3, 0, 11.25, -Math.PI / 2);
-  for (const s of [-1, 1]) box(green, s * 3.64, 2, 0, 0.46, 4, 0.46);
-  box(dark, 0, 4.1, 0, 7.84, 0.95, 0.6);
-  box(gold, 0, 4.62, 0, 8, 0.09, 0.7);
-  sign(lettering("EXIT GATE 2"), 0, 4.1, 0.313, 6.9, 0.8);
   frame();
   const banner = paint(256, 512, (ctx) => {
     ctx.fillStyle = "#fcce47";
@@ -585,8 +579,8 @@ export function makeCampus(low: boolean, seal: T.Texture) {
         "varying float altitude;void main(){altitude=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader: `varying float altitude;
       void main(){
-        vec3 c=mix(vec3(.89,.96,.98),vec3(.085,.48,.975),smoothstep(-.12,.33,altitude));
-        c=mix(c,vec3(.032,.24,.74),smoothstep(.25,.78,altitude));
+        vec3 c=mix(vec3(.88,.96,.93),vec3(.155,.585,.87),smoothstep(-.06,.39,altitude));
+        c=mix(c,vec3(.055,.31,.72),smoothstep(.3,.84,altitude));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
@@ -609,7 +603,7 @@ export function makeCampus(low: boolean, seal: T.Texture) {
     const material = isShade
       ? new T.MeshBasicMaterial({ map: ao, transparent: true, depthWrite: false })
       : isCloud
-        ? new T.MeshLambertMaterial({ emissive: "#9abbca", fog: false })
+        ? new T.MeshLambertMaterial({ color: "#b3b8bd", emissive: "#a5c4d6", fog: false })
         : lambert;
     // Tile small ornamental geometry. The lower detail level keeps the
     // building shells and tree crowns, dropping trim, leaves and flowers.

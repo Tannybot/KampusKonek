@@ -1,21 +1,17 @@
 import * as T from "three";
 import layout from "@world/layout.json";
+import { isFront } from "@world/site";
+import { frontBase as base, frontFloor as floor, frontHeight as top, site } from "./site";
 import { paint, roof } from "./materials";
 
-export const frontage = (id: string) => id.startsWith("front-") || id === "corner";
-const units = layout.buildings.filter((b) => frontage(b.id)).map((b) => b.rect);
-const left = Math.max(...units.filter(([x]) => x < 0).map(([x, , w]) => x + w / 2));
-const right = Math.min(...units.filter(([x]) => x > 0).map(([x, , w]) => x - w / 2));
-export const portalX = (left + right) / 2,
-  streetZ = units[0][1] + units[0][3] / 2;
-const half = (right - left) / 2;
+const units = layout.buildings.filter((b) => isFront(b.id)).map((b) => b.rect);
+export const portalX = site.front.x,
+  streetZ = site.front.z;
+const half = (site.front.right - site.front.left) / 2;
 const green = "#00643f",
   trim = "#00814f",
   gold = "#ed9c09",
   white = "#fffcf3";
-const base = 4.13,
-  floor = 3.55,
-  top = base + 3 * floor;
 export const gatewayAnchor = [portalX, top + 0.5, streetZ - 1.6];
 
 // The dry passage is the actual gap between the two traced rows. Only the
@@ -194,8 +190,39 @@ export function entrance(seal: T.Texture, overview: boolean) {
     box(green, s * 28.9, base, 0.27, 42, 0.36, 0.6);
     box(gold, s * 28.9, base - 0.26, 0.34, 42, 0.16, 0.58);
     box(green, s * 29, top - 0.04, 0.3, 42, 0.33, 0.7);
-    box(roof.flat, s * 29, top + 0.21, -4.68, 42, 0.2, 10.23);
+    box(s > 0 ? "#50595e" : roof.flat, s * 29, top + 0.21, -4.68, 42, 0.2, 10.23);
     box(green, s * 29, top + 0.36, 0.31, 42, 0.25, 0.21);
+    if (s > 0) {
+      box("#d5e1e4", 29, top + 0.49, -9.57, 42, 0.42, 0.21);
+      // Flat service roof facing Magallanes, with panel seams and soft
+      // variations in the concrete. Keep it deterministic on every load.
+      const deck = paint(1024, 256, (c) => {
+        c.fillStyle = "#555c60";
+        c.fillRect(0, 0, 1024, 256);
+        for (let i = 1; i <= 105; i++) {
+          const x = 512 + Math.cos(2.73 * i) * 496;
+          const y = 128 + Math.sin(14.5 * i) * 122;
+          const r = 12 + ((i * 13) % 50);
+          const g = c.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, i % 3 ? "#29293442" : "#cfcbc940");
+          g.addColorStop(1, "#71767a00");
+          c.fillStyle = g;
+          c.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        c.fillStyle = "#35363985";
+        for (let x = 32; x < 1024; x += 105) c.fillRect(x, 0, 2, 256);
+        c.fillRect(0, 125, 1024, 2);
+      });
+      const surface = new T.Mesh(
+        new T.PlaneGeometry(41.7, 9.56),
+        new T.MeshLambertMaterial({ map: deck }),
+      );
+      surface.rotation.x = -Math.PI / 2;
+      surface.position.set(29, top + 0.34, -4.7);
+      surface.receiveShadow = true;
+      group.add(surface);
+      continue;
+    }
     for (let j = 0; j < 42; j++)
       box(roof.ridge, s * (j + 8.2), top + 0.329, -4.68, 0.06, 0.052, 9.8);
     for (let j = 0; j < 4; j++) {
@@ -269,11 +296,11 @@ export function entrance(seal: T.Texture, overview: boolean) {
     for (const s of [-1, 1]) {
       for (const [px, z] of [
         [6.58, 2],
-        [10.9, 1.65],
+        [10.9, 2.7],
         [16.2, 2.2],
-        [19.5, 1.3],
+        [19.5, 2.8],
         [23, 2.6],
-        [29, 1.8],
+        [29, 2.8],
       ]) {
         if (s < 0 && px === 10.9) continue;
         const x = s * px;

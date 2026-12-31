@@ -3,23 +3,11 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Shadow } from "@react-three/drei/core/Shadow";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as T from "three";
-import {
-  BookOpen,
-  Stethoscope,
-  Utensils,
-  Monitor,
-  DoorOpen,
-  Car,
-  MapPin,
-  Building2,
-  Wallet,
-  GraduationCap,
-  LifeBuoy,
-  ClipboardList,
-  Landmark,
-} from "lucide-react";
+import { MapPin, PlaceIcon } from "@/components/Icons";
 import layout from "@world/layout.json";
 import { clear, distance } from "@world/navigation";
+import { wallClearance } from "@world/site";
+import { site } from "./site";
 import { actor } from "@/lib/controller";
 import {
   active,
@@ -30,46 +18,27 @@ import {
   ids,
   input,
   isGuide,
+  inRange,
   read,
   useGame,
   walkTo,
 } from "@/lib/game";
 import { disposeTree, makeCampus } from "./scenery";
-import { student } from "./student";
+import { useStudent, useGuides } from "./student";
 import { useSeal } from "./materials";
 import { Portrait } from "@/components/Portrait";
 import { portalX, streetZ } from "./entrance";
 
+const guideIds = layout.guides.map((g) => g.id);
 const blocks = layout.buildings.map((b) => b.rect);
-const icons: Record<string, typeof BookOpen> = {
-  "student-west": GraduationCap,
-  "student-east": GraduationCap,
-  library: BookOpen,
-  clinic: Stethoscope,
-  canteen: Utensils,
-  registrar: ClipboardList,
-  office: Landmark,
-  entrance: MapPin,
-  exit: DoorOpen,
-  "lab-1": Monitor,
-  "lab-2": Monitor,
-  "lab-3": Monitor,
-  garage: Car,
-  auto: Car,
-  guidance: LifeBuoy,
-  cashier: Wallet,
-  finance: Wallet,
-  faculty: Building2,
-};
 const point = new T.Vector3();
 function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () => void }) {
   const { camera, gl, size } = useThree();
   const seal = useSeal();
   const character = useGame((g) => g.character)!;
-  const models = useMemo(
-    () => [student("player", seal, character), ...layout.guides.map((g) => student(g.id, seal))],
-    [seal, character],
-  );
+  const player = useStudent(character);
+  const guides = useGuides(guideIds);
+  const models = useMemo(() => [player, ...guides], [player, guides]);
   const campus = useMemo(() => makeCampus(low, seal), [low, seal]);
   const approach = useRef(read().arrival ? 1 : 0);
   const lastReset = useRef(input.reset);
@@ -111,7 +80,7 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
     };
   }, [gl]);
   useEffect(() => () => disposeTree(campus), [campus]);
-  useEffect(() => () => models.forEach((m) => disposeTree(m.rig)), [models]);
+  useEffect(() => () => models.forEach((m) => m.dispose()), [models]);
   useFrame(({ clock }, delta) => {
     const g = read(),
       dt = Math.min(delta, 0.08),
@@ -132,7 +101,13 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
     const intro = approach.current;
     models[0].rig.position.set(x, 0.038, z);
     models[0].rig.rotation.y = angle;
-    models[0].animate(t, dt, speed, actor.turn);
+    models[0].animate(
+      t,
+      dt,
+      speed,
+      actor.turn,
+      g.panel === "place" && inRange(g.position, g.selected),
+    );
     layout.guides.forEach(({ at: [gx, gz] }, i) => {
       const model = models[i + 1];
       model.rig.position.set(gx, 0.04, gz);
@@ -145,9 +120,9 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
     });
     const { yaw, pitch, zoom } = input;
     const length = zoom * (size.width / size.height < 0.85 ? 1.3 : 1);
-    let arm = length;
     const dx = -Math.sin(yaw),
       dz = Math.cos(yaw);
+    let arm = wallClearance(site.walls, x, z, dx, dz, length);
     while (arm > 0.17 && !clear([x, z], [x + dx * arm, z + dz * arm], blocks, 0.24)) arm -= 0.16;
     const near = arm < 2.35;
     const h = Math.min(z > 65 ? 3.22 : Infinity, 1.78 + arm * (0.013 + Math.sin(pitch)));
@@ -242,13 +217,13 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
   });
   return (
     <>
-      <fog attach="fog" args={["#caedff", 22, 85]} />
-      <hemisphereLight args={["#fffaff", "#c3d5f5", 1.74]} />
+      <fog attach="fog" args={["#d1edf3", 20, 88]} />
+      <hemisphereLight args={["#fffaff", "#d2dfec", 1.89]} />
       <directionalLight
         key={low ? "cached" : "live"}
         ref={sun}
         position={[-38, 115, 65]}
-        intensity={2.18}
+        intensity={2.01}
         color="#fff1d6"
         castShadow
         shadow-mapSize-width={low ? 1024 : 2048}
@@ -265,8 +240,8 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
       />
       <primitive object={campus} />
       {models.map(({ rig }, i) => (
-        <primitive object={rig} key={i}>
-          <Shadow position={[0, 0.025, 0]} scale={[1.14, 0.76, 1]} opacity={0.61} color="#213536" />
+        <primitive object={rig} key={i} dispose={null}>
+          <Shadow position={[0, 0.025, 0]} scale={[1.05, 0.68, 1]} opacity={0.68} color="#1e3531" />
         </primitive>
       ))}
       <mesh ref={endpoint} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
@@ -360,7 +335,6 @@ export default function World() {
         .filter((id) => showMarkers || target === id)
         .map((id) => {
           const guide = isGuide(id),
-            Icon = icons[id] ?? MapPin,
             name = content.places.find((p) => p.id === id)?.name;
           return (
             <button
@@ -371,7 +345,9 @@ export default function World() {
               aria-label={"View " + name}
               onClick={() => details(id)}
             >
-              <span>{guide ? <Portrait id={id} /> : <Icon />}</span>
+              <span>
+                {guide ? <Portrait id={id} /> : id === "entrance" ? <MapPin /> : <PlaceIcon id={id} />}
+              </span>
               {(guide || id === "entrance") && <strong>{name}</strong>}
             </button>
           );

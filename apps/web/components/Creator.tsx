@@ -3,6 +3,10 @@ import { Component, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import {
   ArrowRight,
+  Blouse,
+  Wave,
+  Scan,
+  Expand,
   BookOpen,
   Check,
   ChevronLeft,
@@ -18,7 +22,7 @@ import {
   Users,
   Zap,
   X,
-} from "lucide-react";
+} from "./Icons";
 import { finishCharacter, useGame } from "@/lib/game";
 import {
   accessories,
@@ -31,6 +35,8 @@ import {
   preset,
   randomLook,
   skinColors,
+  uniform,
+  students,
   type Character,
 } from "@/lib/character";
 
@@ -49,7 +55,7 @@ class PreviewBoundary extends Component<{ fallback: ReactNode; children: ReactNo
 function FlatStudent({ look }: { look: Character }) {
   const skin = skinColors[look.skin],
     hair = hairColors[look.hair],
-    color = fabrics[look.color];
+    color = look.outfit === uniform ? "#fff" : fabrics[look.color];
   const long = look.cut === 3 || look.cut === 6;
   return (
     <svg viewBox="0 0 240 282" className="flat-student" role="img" aria-label="Character portrait">
@@ -74,8 +80,11 @@ function FlatStudent({ look }: { look: Character }) {
             strokeWidth="6"
           />
         )}
-        <rect x="98" y="151" width="44" height="47" rx="15" fill={skin} />
-        <rect x="50" y="41" width="140" height="141" rx="62" fill={skin} />
+        <path fill={skin} d="M98 144h44v37l-22 19-22-19Z" />
+        <path
+          fill={skin}
+          d="M50 103Q47 34 120 34T190 103L183 135Q177 158 136 178Q120 185 104 178Q63 157 57 135Z"
+        />
         <path
           d="M52 120Q11 27 116 22Q213 18 186 118L167 84Q123 81 100 59Q91 87 61 85Z"
           fill={hair}
@@ -94,8 +103,11 @@ function FlatStudent({ look }: { look: Character }) {
           ))}
         {[88, 152].map((x) => (
           <g key={x}>
-            <ellipse cx={x} cy="119" rx="10" ry="14" fill="#252032" />
-            <circle cx={x - 2} cy="114" r="4" fill="white" />
+            <path fill="#fff9e9" d={`M${x - 19} 116q17-18 38-6-9 24-38 6Z`} />
+            <ellipse cx={x} cy="115" rx="11" ry="10" fill="#59372c" />
+            <ellipse cx={x} cy="113" rx="7" ry="8" fill="#291a23" />
+            <path d={`M${x - 19} 116q14-18 40-7-24-5-40 7Z`} fill="#241824" />
+            <circle cx={x - 5} cy="111" r="3.8" fill="white" />
             <path d={`M${x - 13} 98 q12 -8 26 0`} stroke={hair} strokeWidth={5} fill="none" />
             {look.accessory === 1 && (
               <rect
@@ -112,10 +124,10 @@ function FlatStudent({ look }: { look: Character }) {
           </g>
         ))}
         <path
-          d="M103 150Q119 164 137 149"
+          d="M103 150Q119 159 137 149"
           stroke="#792f31"
           strokeLinecap="round"
-          strokeWidth="5"
+          strokeWidth="3"
           fill="none"
         />
         {look.accessory === 2 && (
@@ -129,7 +141,38 @@ function FlatStudent({ look }: { look: Character }) {
         )}
         {look.accessory === 3 && <path d="M39 70Q47 9 120 9T194 67L217 80H40Z" fill={color} />}
         {look.outfit === 3 && <path stroke="#fff" strokeWidth="5" d="M120 195V248" />}
-        <image href="/snsu-seal.png" x="132" y="200" width="33" height="33" />
+        {look.outfit === uniform && (
+          <>
+            <path d="M93 181L120 235L147 181" stroke="#05674b" strokeWidth="7" fill="none" />
+            {look.student === 1 ? (
+              <>
+                <path d="M114 197h12l-2 7 7 34-11 6-11-6 7-34Z" fill="#34835b" />
+                <path
+                  d="M110 229l10 6 10-6m-20 5 10 6 10-6M42 227l25 4m106 0 25-4"
+                  stroke="#4c946c"
+                  strokeWidth="2"
+                  fill="none"
+                />
+              </>
+            ) : (
+              <path d="M145 201h31" stroke="#05674b" strokeWidth="2" />
+            )}
+            <path
+              d="M91 175L120 198L101 205L79 183ZM149 175L120 198L139 205L161 183Z"
+              fill="#e5edef"
+            />
+            <rect
+              x="113"
+              y="229"
+              width="14"
+              height="20"
+              fill="#fff"
+              stroke="#066047"
+              strokeWidth="2"
+            />
+          </>
+        )}
+        <image href="/snsu-seal.png" x="148" y="201" width="25" height="25" />
       </g>
     </svg>
   );
@@ -206,16 +249,18 @@ export default function Creator() {
   const [style, setStyle] = useState(false),
     [angle, rotate] = useState(-0.22),
     [speed, pace] = useState(0);
+  const [close, setClose] = useState(false);
   const [palette, setPalette] = useState(0);
   const drag = useRef<number | null>(null);
   const change = (key: keyof Character) => (value: number) =>
     setLook((c) => ({ ...c, [key]: value }));
+  const official = look.outfit === uniform;
   const fallback = <FlatStudent look={look} />;
   return (
     <main className="creator">
       <div className="studio-shell">
         <section className="char-view" aria-label="Character preview">
-          <div className="studio-sky" />
+          <div className="studio-sky" aria-hidden="true" />
           <div className="studio-brand">
             <img src="/snsu-seal.png" alt="" width={48} height={48} />
             <span>
@@ -227,6 +272,7 @@ export default function Creator() {
           <div
             className="turntable"
             data-pose={speed}
+            data-close={close}
             onPointerDown={(e) => {
               drag.current = e.clientX;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -244,12 +290,27 @@ export default function Creator() {
               fallback
             ) : (
               <PreviewBoundary fallback={fallback}>
-                <FittingRoom character={look} angle={angle} speed={speed} />
+                <FittingRoom
+                  character={look}
+                  angle={angle}
+                  speed={Math.max(0, speed)}
+                  close={close}
+                  greet={speed === -1}
+                />
               </PreviewBoundary>
             )}
           </div>
           {!flat && (
             <>
+              <button
+                className="inspect glass"
+                aria-pressed={close}
+                aria-label={close ? "Show full uniform" : "Inspect uniform"}
+                title={close ? "Show full uniform" : "Inspect uniform"}
+                onClick={() => setClose(!close)}
+              >
+                {close ? <Scan /> : <Expand />}
+              </button>
               <button
                 className="turn-left glass"
                 aria-label="Rotate left"
@@ -265,15 +326,15 @@ export default function Creator() {
                 <ChevronRight />
               </button>
               <div className="preview-dock glass">
-                {["Idle", "Walk", "Run"].map((name, i) => {
-                  const s = [0, 3.15, 5.9][i],
-                    Icon = [PersonStanding, Footprints, Zap][i];
+                {["Idle", "Walk", "Run", "Wave"].map((name, i) => {
+                  const s = [0, 3.15, 5.9, -1][i],
+                    Icon = [PersonStanding, Footprints, Zap, Wave][i];
                   return (
                     <button
                       key={name}
                       aria-label={"Preview " + name.toLowerCase()}
                       aria-pressed={speed === s}
-                      onClick={() => pace(s)}
+                      onClick={() => pace(speed === -1 && s === -1 ? 0 : s)}
                     >
                       <Icon />
                       {name}
@@ -295,6 +356,31 @@ export default function Creator() {
                 <X />
               </button>
             )}
+          </div>
+          <div className="student-choice" role="group" aria-label="SNSU student uniform">
+            {students.map((label, i) => (
+              <button
+                key={label}
+                aria-pressed={look.student === i}
+                onClick={() => {
+                  setLook((c) => ({
+                    ...c,
+                    student: i,
+                    outfit: uniform,
+                    cut: i ? 3 : 0,
+                    hair: i,
+                    accessory: 0,
+                  }));
+                  rotate(-0.22);
+                  pace(0);
+                  setPalette(0);
+                }}
+              >
+                {i ? <Blouse /> : <Shirt />}
+                {label}
+                {look.student === i && <Check size={18} />}
+              </button>
+            ))}
           </div>
           <nav aria-label="Character settings">
             <button aria-pressed={!style} onClick={() => setStyle(false)}>
@@ -353,7 +439,10 @@ export default function Creator() {
                     label="Outfit"
                     items={outfits}
                     index={look.outfit}
-                    onChange={change("outfit")}
+                    onChange={(value) => {
+                      change("outfit")(value);
+                      setPalette(0);
+                    }}
                   />
                   <Stepper
                     label="Accessory"
@@ -370,15 +459,17 @@ export default function Creator() {
                 </div>
                 <div className="char-palette" data-group={palette}>
                   <nav aria-label="Color group" className="color-group">
-                    {["Skin tone", "Hair color", "Outfit color"].map((label, i) => (
-                      <button
-                        key={label}
-                        aria-pressed={palette === i}
-                        onClick={() => setPalette(i)}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                    {["Skin tone", "Hair color", "Outfit color"]
+                      .slice(0, official ? 2 : 3)
+                      .map((label, i) => (
+                        <button
+                          key={label}
+                          aria-pressed={palette === i}
+                          onClick={() => setPalette(i)}
+                        >
+                          {label}
+                        </button>
+                      ))}
                   </nav>
                   <Swatches
                     label="Skin tone"
@@ -392,12 +483,14 @@ export default function Creator() {
                     index={look.hair}
                     onChange={change("hair")}
                   />
-                  <Swatches
-                    label="Outfit color"
-                    colors={fabrics}
-                    index={look.color}
-                    onChange={change("color")}
-                  />
+                  {!official && (
+                    <Swatches
+                      label="Outfit color"
+                      colors={fabrics}
+                      index={look.color}
+                      onChange={change("color")}
+                    />
+                  )}
                 </div>
               </>
             )}
@@ -406,7 +499,7 @@ export default function Creator() {
             <label className="char-name">
               <span>Nickname</span>
               <input
-                placeholder="Optional"
+                placeholder="Nickname (optional)"
                 autoComplete="off"
                 maxLength={28}
                 value={nickname}
@@ -425,6 +518,7 @@ export default function Creator() {
                 title="Shuffle style"
                 onClick={() => {
                   setLook(randomLook(look));
+                  setPalette(0);
                   setStyle(true);
                 }}
               >

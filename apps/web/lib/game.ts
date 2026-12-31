@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { validCharacter, type Character } from "./character";
+import { restoreCharacter, type Character } from "./character";
 import layout from "@world/layout.json";
 import seed from "@world/content.json";
 import articles from "@world/handbook.json";
@@ -144,7 +144,7 @@ export function restore() {
     change({
       visited: Array.isArray(s.visited) ? s.visited.filter((id: string) => ids.includes(id)) : [],
       holder: typeof s.holder === "string" ? s.holder.trim().slice(0, 28) : "",
-      character: validCharacter(s.character) ? s.character : null,
+      character: restoreCharacter(s.character),
       stamps: Object.fromEntries(
         Object.entries(s.stamps ?? {}).filter(
           (entry): entry is [string, number] =>
@@ -255,6 +255,7 @@ export function switchView(view: View | "2d") {
     cameraRequest: undefined,
   });
   const url = new URL(location.href);
+  if (url.searchParams.get("focus") === "right-side") url.searchParams.delete("focus");
   if (view === "map") url.searchParams.delete("view");
   else url.searchParams.set("view", view);
   history.replaceState(null, "", url);

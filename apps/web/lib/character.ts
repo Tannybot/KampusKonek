@@ -8,7 +8,16 @@ export const haircuts = [
   "Bob",
   "Crew cut",
 ];
-export const outfits = ["Varsity jacket", "Campus polo", "Hoodie", "Track jacket", "T-shirt"];
+export const outfits = [
+  "Varsity jacket",
+  "Campus polo",
+  "Hoodie",
+  "Track jacket",
+  "T-shirt",
+  "SNSU uniform",
+];
+export const uniform = outfits.indexOf("SNSU uniform");
+export const students = ["Male", "Female"];
 export const accessories = ["None", "Glasses", "Headphones", "Cap"];
 export const builds = ["Classic", "Petite", "Tall", "Broad"];
 export const skinColors = ["#ffdab6", "#f8ba8a", "#e49a66", "#c67e50", "#965631", "#66351f"];
@@ -31,6 +40,7 @@ export const fabrics = [
   "#ce4984",
 ];
 export type Character = {
+  student: number;
   personality: number;
   cut: number;
   hair: number;
@@ -98,18 +108,22 @@ export const personalities = [
 ];
 export function preset(personality: number, base?: Character): Character {
   const { cut, hair, outfit, color, accessory } = personalities[personality];
+  const student = base?.student ?? 0;
+  const official = !base || base.outfit === uniform;
   return {
+    student,
     personality,
-    cut,
-    hair,
-    outfit,
+    cut: official ? (base?.cut ?? (student ? 3 : 0)) : cut,
+    hair: official ? (base?.hair ?? student) : hair,
+    outfit: official ? uniform : outfit,
     color,
-    accessory,
-    skin: base?.skin ?? 2,
+    accessory: official ? (base?.accessory ?? 0) : accessory,
+    skin: base?.skin ?? 1,
     build: base?.build ?? 0,
   };
 }
 const choices = {
+  student: students,
   personality: personalities,
   cut: haircuts,
   hair: hairColors,
@@ -128,6 +142,12 @@ export function validCharacter(value: unknown): value is Character {
       return Number.isInteger(n) && n >= 0 && n < list.length;
     })
   );
+}
+export function restoreCharacter(value: unknown): Character | null {
+  // Profiles from the original creator have the same style indices, without a student choice.
+  if (!value || typeof value !== "object") return null;
+  const migrated = { student: 0, ...value };
+  return validCharacter(migrated) ? migrated : null;
 }
 export function randomLook(base: Character) {
   const next = { ...base };

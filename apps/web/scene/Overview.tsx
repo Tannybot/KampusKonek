@@ -3,12 +3,14 @@ import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import layout from "@world/layout.json";
+import { PlaceIcon } from "@/components/Icons";
 import seed from "@world/content.json";
 const originalNames = new Map(seed.places.map((p) => [p.id, p.name]));
 import { at, change, details, isGuide, read, switchView, useGame, targets } from "@/lib/game";
 import { miniature, roofHeight } from "./miniature";
 import { useSeal } from "./materials";
 import { gatewayAnchor, streetZ, portalX } from "./entrance";
+import { site, frontHeight, wingEave, wingRise } from "./site";
 import { disposeTree } from "./scenery";
 import { Portrait } from "@/components/Portrait";
 
@@ -61,6 +63,7 @@ const priorities = [
 ];
 const anchors = new Map(layout.buildings.map((b) => [b.id, [b.rect[0], roofHeight(b), b.rect[1]]]));
 anchors.set("entrance", gatewayAnchor);
+anchors.set("exit", [site.exit.x, 4.8, site.exit.z]);
 const reach = (id: string) =>
   anchors.get(id === "cot03" ? "drawing-4" : id) ?? [at(id)[0], 1.8, at(id)[1]];
 type Pose = { x: number; z: number; tilt: number; yaw: number; zoom: number; fov: number };
@@ -70,12 +73,51 @@ function preset(aerial: boolean, portrait: boolean): Pose {
     ? { x: -2, z: 0, tilt: 0.58, yaw: -0.59, zoom: 1.02, fov: 39 }
     : { x: -1, z: 0, tilt: portrait ? 1.07 : 0.905, yaw: portrait ? 0.34 : 0.82, zoom: 1, fov: 10 };
 }
+function openingPose(aerial: boolean, aspect: number): Pose {
+  const start = preset(aerial, aspect < 0.88);
+  if (!aerial || new URLSearchParams(location.search).get("focus") !== "right-side") return start;
+  // Optional aerial bookmark. Fit and normal mode changes still show the whole site.
+  return {
+    ...start,
+    x: site.front.end - 4,
+    z: site.east.south - 7,
+    yaw: -1.03,
+    tilt: 0.64,
+    zoom: Math.min(2.6, (heightFor(true, aspect) * aspect) / 60),
+  };
+}
 function heightFor(aerial: boolean, aspect: number) {
   return aerial
     ? Math.max(114, 138 / aspect)
     : aspect < 0.88
       ? Math.max(171, 127 / aspect)
       : Math.max(162, 181 / aspect);
+}
+// The taller right wing can hide guides and destinations across the lane.
+// Use a handful of bounds instead of raycasting all the façade instances.
+const occluders = [
+  new T.Box3(
+    new T.Vector3(site.east.west, 0, site.east.north),
+    new T.Vector3(site.streetX(site.east.north) - 1, wingEave, site.east.south),
+  ),
+  new T.Box3(
+    new T.Vector3(site.east.west, wingEave, site.east.north + 5),
+    new T.Vector3(site.streetX(site.east.north) - 3, wingEave + wingRise, site.east.south - 5),
+  ),
+  new T.Box3(
+    new T.Vector3(site.front.right, 0, site.front.z - site.front.depth),
+    new T.Vector3(site.front.end, frontHeight, site.front.z),
+  ),
+];
+const sight = new T.Ray(),
+  hit = new T.Vector3();
+function hiddenByWing(camera: T.Camera, point: T.Vector3) {
+  sight.origin.copy(camera.position);
+  sight.direction.subVectors(point, camera.position).normalize();
+  const distance = camera.position.distanceToSquared(point);
+  return occluders.some(
+    (box) => sight.intersectBox(box, hit) && camera.position.distanceToSquared(hit) < distance,
+  );
 }
 // Ground-plane bounds also provide a cheap touch target when a label is hidden.
 const footprints = layout.buildings.flatMap((b) => {
@@ -160,7 +202,7 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
       for (const { id, box } of footprints) {
         if (ray.ray.intersectBox(box, point)) {
           const dist = point.distanceTo(ray.ray.origin);
-          if (dist < nearest) {
+          if (dist < nearest && !hiddenByWing(camera, point)) {
             nearest = dist;
             selected = id;
           }
@@ -177,7 +219,7 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
   }, [camera, world, invalidate, rig, size]);
   const portrait = size.width / size.height < 0.88;
   useEffect(() => {
-    rig.goal = preset(aerial, portrait);
+    rig.goal = openingPose(aerial, rig.aspect);
     invalidate();
   }, [aerial, portrait, rig, invalidate]);
   useEffect(() => {
@@ -216,11 +258,19 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
     invalidate();
   }, [labels, path, destination, invalidate]);
   const measure = useRef(new Map<string, number>());
+  const controls = useRef<DOMRect[]>([]);
   const names = useGame((s) => s.content.places);
+  const ready = useGame((s) => s.ready);
   useEffect(() => {
+    if (!ready) return;
+    // Measure the HUD after it mounts and whenever its responsive layout changes.
+    // Keep layout reads out of the pan and zoom loop.
+    controls.current = Array.from(document.querySelectorAll(".atlas-ui > :not(.toast)"))
+      .map((el) => el.getBoundingClientRect())
+      .filter((rect) => rect.width > 0);
     measure.current.clear();
     invalidate();
-  }, [names, size, invalidate]);
+  }, [ready, names, size, aerial, destination, invalidate]);
   useFrame((_, dt) => {
     if (!read().ready) change({ ready: true });
     const p = pose.current,
@@ -235,9 +285,13 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
     }
     const cam = camera as T.PerspectiveCamera;
     cam.fov = p.fov;
-    cam.updateProjectionMatrix();
     const height = heightFor(aerial, rig.aspect) / p.zoom;
     const radius = height / (2 * Math.tan((p.fov * Math.PI) / 360));
+    // A portrait map can put the camera thousands of units from the paths.
+    // Preserve depth precision between the paving and its background at fit zoom.
+    cam.near = Math.max(1, radius * 0.04);
+    cam.far = Math.max(2600, radius + 450);
+    cam.updateProjectionMatrix();
     const depth = Math.cos(p.tilt) * radius;
     cam.position.set(
       p.x - Math.sin(p.yaw) * depth,
@@ -247,7 +301,13 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
     cam.rotation.set(-p.tilt, -p.yaw, 0, "YXZ");
     cam.updateMatrixWorld();
     const bearing = document.getElementById("bearing");
-    if (bearing) bearing.style.transform = "rotate(" + -p.yaw + "rad)";
+    if (bearing) {
+      bearing.style.transform = "rotate(" + -p.yaw + "rad)";
+      const label = bearing.nextElementSibling;
+      const degrees = Math.round(T.MathUtils.radToDeg(p.yaw));
+      const heading = T.MathUtils.euclideanModulo(degrees, 360) + "°";
+      if (label && label.textContent !== heading) label.textContent = heading;
+    }
     const root = gl.domElement.closest(".atlas");
     if (root) {
       root.setAttribute("data-zoom", p.zoom.toFixed(2));
@@ -257,7 +317,6 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
     const width = size.width,
       h = size.height;
     const taken: number[][] = [];
-    const mobile = width < 660;
     const focus = request?.command === "focus" ? request.target : undefined;
     const order = [
       ...new Set([
@@ -278,7 +337,12 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
         guide = isGuide(id),
         priority = id === focus || id === destination;
       const [x, y, z] = self ? [read().position[0], 1.6, read().position[1]] : reach(id);
-      pos.set(x, y, z).project(cam);
+      pos.set(x, y, z);
+      if (!priority && !self && id !== "entrance" && hiddenByWing(cam, pos)) {
+        element.style.visibility = "hidden";
+        continue;
+      }
+      pos.project(cam);
       const px = Math.round((1 + pos.x) * width * 0.5),
         py = Math.round((1 - pos.y) * h * 0.5);
       let w = measure.current.get(id);
@@ -296,13 +360,6 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
           (!guide || p.zoom > 1.42) &&
           (id !== "student-east" || p.zoom > 1.22) &&
           (!aerial || p.zoom > 1.23 || priorities.indexOf(id) < 10));
-      const covered =
-        (py < (width < 750 ? 86 : 94) && (width < 750 || left < 650 || right > width - 530)) ||
-        (py > h - (destination ? 164 : width <= 740 ? 142 : 98) &&
-          Math.abs(px - width / 2) < 246) ||
-        (right > width - (mobile ? 66 : 80) &&
-          py > (mobile ? 83 : 99) &&
-          py < (aerial ? (mobile ? 399 : 486) : mobile ? 354 : 436));
       const offset = 16;
       const yPin =
         allowed &&
@@ -311,10 +368,16 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
         left > 4 &&
         right < width - 4 &&
         py > 18 &&
-        py < h - 20 &&
-        !covered
+        py < h - 20
           ? (self || guide ? [py] : [py, py + offset, py - offset]).find(
               (yValue) =>
+                !controls.current.some(
+                  (box) =>
+                    left < box.right + space &&
+                    right > box.left - space &&
+                    yValue > box.top - 24 &&
+                    yValue < box.bottom + 24,
+                ) &&
                 !taken.some(
                   ([l, r, j]) => left < r + space && right > l - space && Math.abs(j - yValue) < 48,
                 ),
@@ -363,7 +426,7 @@ export default function Overview() {
     (quality === "Auto" && (innerWidth < 740 || navigator.hardwareConcurrency <= 4));
   const rig = useMemo<Rig>(
     () => ({
-      goal: preset(read().view === "aerial", innerWidth / innerHeight < 0.88),
+      goal: openingPose(read().view === "aerial", innerWidth / innerHeight),
       aspect: innerWidth / innerHeight,
       invalidate: () => {},
       moving: false,
@@ -476,10 +539,11 @@ export default function Overview() {
         <Scene rig={rig} low={low} />
       </Canvas>
 
-      {content.places.map(({ id, name }) => (
+      {content.places.map(({ id, name, category }) => (
         <button
           key={id}
           id={"pin-" + id}
+          data-category={category}
           className={
             "atlas-pin" + (id === destination || id === cameraRequest?.target ? " emphasized" : "")
           }
@@ -487,7 +551,7 @@ export default function Overview() {
           aria-label={name}
         >
           <span className="pin-content">
-            {isGuide(id) ? <Portrait id={id} /> : <i aria-hidden="true" />}
+            {isGuide(id) ? <Portrait id={id} /> : <PlaceIcon id={id} size={16} />}
             {originalNames.get(id) === name ? (aliases[id] ?? name) : name}
           </span>
         </button>

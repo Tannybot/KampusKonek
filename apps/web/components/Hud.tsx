@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   BookOpen,
+  PlaceIcon,
+  Wave,
   ChevronRight,
   Expand,
   ArrowUp,
@@ -18,7 +20,7 @@ import {
   Sparkles,
   BookMarked,
   X,
-} from "lucide-react";
+} from "@/components/Icons";
 import {
   active,
   enterGate,
@@ -38,7 +40,7 @@ import { lengthOf } from "@world/navigation";
 import { stampKey } from "@/lib/passport";
 import CampusMap from "./Map";
 import ExplorerTools, { Modes } from "./ExplorerTools";
-import { Menu, Users } from "lucide-react";
+import { Menu, Users } from "@/components/Icons";
 
 function Compass({ yaw }: { yaw: number }) {
   const degree = ((((yaw * 180) / Math.PI) % 360) + 360) % 360;
@@ -122,14 +124,16 @@ export default function Hud() {
           <h1>
             Kampus<span>Konek</span>
           </h1>
-          <p>SNSU Main Campus</p>
+          <p>
+            SNSU Main Campus <b>Plan</b>
+          </p>
         </div>
       </div>
       <button className="task" title="Open passport" onClick={() => open("missions")}>
         <span className="quest-title">
-          <Flag />
+          <Flag size={15} fill="currentColor" />
           {mission.name}
-          <ChevronRight />
+          <ChevronRight size={15} />
         </span>
         <strong>{action}</strong>
         <span className="meter">
@@ -172,10 +176,10 @@ export default function Hud() {
         <button className="minimap" aria-label="Expand map" onClick={() => open("map")}>
           <CampusMap mini />
           <b>
-            <ArrowUp />
+            <ArrowUp size={13} strokeWidth={3} />
           </b>
           <i>
-            <Expand />
+            <Expand size={17} />
           </i>
         </button>
       )}
@@ -260,6 +264,7 @@ export default function Hud() {
       )}
       {near && !walking && (
         <button className="interact" onClick={() => details(near)}>
+          {isGuide(near) ? <Wave size={21} /> : <PlaceIcon id={near} size={21} />}
           <kbd>E</kbd>
           {isGuide(near) ? "Talk to " : "Explore "}
           {name(near)}

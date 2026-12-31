@@ -19,7 +19,7 @@ import {
   Stamp,
   UsersRound,
   X,
-} from "lucide-react";
+} from "@/components/Icons";
 import {
   active,
   answerChallenge,

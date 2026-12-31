@@ -1,14 +1,16 @@
 import * as T from "three";
 import layout from "@world/layout.json";
 import { paint, roof } from "./materials";
-import { entrance, frontage } from "./entrance";
+import { entrance } from "./entrance";
+import { isEastWing, isFront } from "@world/site";
+import { campusEdge } from "./perimeter";
+import { site } from "./site";
 
 export const roofHeight = (b: (typeof layout.buildings)[number]) =>
   b.kind === "cross" ? 2.5 : b.floors * 2.72 + Math.min(2.1, Math.min(b.rect[2], b.rect[3]) * 0.21);
 const grass = ["#498343", "#639052", "#42825b", "#588641", "#759a46", "#347958", "#90a84b"];
-const [start, end] = layout.street;
-const angle = Math.atan2(end[0] - start[0], end[1] - start[1]);
-const roadX = (z: number) => start[0] + Math.tan(angle) * (z - start[1]);
+const angle = site.exit.angle;
+const roadX = site.streetX;
 export function miniature(low: boolean, seal: T.Texture) {
   let seed = 7334;
   function rand() {
@@ -112,7 +114,8 @@ export function miniature(low: boolean, seal: T.Texture) {
     tree(x, z, 1.8 + rand() * 3.4);
   }
   for (let z = -74; z < 66; z += 3.6 + rand() * 2.9) {
-    if (Math.abs(z - 11) > 6) tree(roadX(z) - 0.58, z, 1.8 + rand() * 1.1, rand() < 0.48);
+    if (Math.abs(z - site.exit.z) > 6 && z < site.east.north)
+      tree(roadX(z) - 0.58, z, 1.8 + rand() * 1.1, rand() < 0.48);
     tree(roadX(z) + 10 + rand(), z + 1, 2.5 + rand() * 1.4);
     tree(-52 - rand() * 1.8, z, 2.5 + rand() * 2.8);
   }
@@ -174,18 +177,26 @@ export function miniature(low: boolean, seal: T.Texture) {
       c.arc(x, z, r, 0, 6.284);
       c.fill();
     }
-    // Desaturated paving outside the campus is purely illustrative.
+    // Street edges meet at the right-hand corner of the entrance.
+    for (const x of [-62, 82]) rect(x, 0, 3.2, 400, "#e9e6d7");
+    rect(0, -95, 400, 4.2, "#eae6d7");
+    rect(0, 82, 400, 10, "#e5dfcd");
+    rect(0, 82, 400, 8.35, "#87928d");
+    for (const z of [78.2, 85.8]) rect(0, z, 400, 0.12, "#f5f1de");
+    for (let x = -196; x < 200; x += 4.5) rect(x, 82, 2.15, 0.14, "#ffe4ac");
+    for (let i = -5; i <= 5; i++) rect(site.front.x + i * 0.72, 80, 0.39, 3.2, "#fffce8");
     c.save();
     c.translate(roadX(0), 0);
     c.rotate(-angle);
     rect(4.2, 0, 11.7, 400, "#e5dfcd");
     rect(4.2, 0, 8.35, 400, "#87928d");
+    rect(-1.38, 82 / Math.cos(angle), 3.4, 8.3, "#87928d");
+    rect(9.66, 82 / Math.cos(angle), 3.4, 8.3, "#87928d");
     for (const x of [0.35, 8]) rect(x, 0, 0.12, 400, "#f5f1de");
     for (let z = -200; z < 200; z += 4.5) rect(4.24, z, 0.14, 2.15, "#ffe4ac");
-    for (let j = 0; j < 10; j++) rect(0.93 + j * 0.72, 12, 0.39, 3.1, "#f3f2de");
+    for (let j = 0; j < 10; j++)
+      rect(0.93 + j * 0.72, site.exit.z / Math.cos(angle), 0.39, 3.1, "#f3f2de");
     c.restore();
-    for (const x of [-62, 82]) rect(x, 0, 3.2, 400, "#e9e6d7");
-    for (const z of [-95, 82]) rect(0, z, 400, 4.2, "#eae6d7");
     c.save();
     ring();
     c.fillStyle = "#96b971";
@@ -275,8 +286,8 @@ export function miniature(low: boolean, seal: T.Texture) {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   world.add(ground);
-  world.add(entrance(seal, true));
-  box("#cedfcb", 0, -0.32, 0, 3800, 0.5, 3800);
+  world.add(entrance(seal, true), campusEdge(low));
+  box("#cedfcb", 0, -2.25, 0, 3800, 0.5, 3800);
 
   const points: number[] = [],
     uv: number[] = [],
@@ -295,7 +306,7 @@ export function miniature(low: boolean, seal: T.Texture) {
   });
   metal.wrapS = metal.wrapT = T.RepeatWrapping;
   for (const [index, b] of layout.buildings.entries()) {
-    if (frontage(b.id)) continue;
+    if (isFront(b.id) || isEastWing(b.id)) continue;
     const [x, z, w, d] = b.rect;
     if (b.kind === "cross") {
       box("#17634a", x, 0.57, z, w, 1, d);
@@ -416,8 +427,6 @@ export function miniature(low: boolean, seal: T.Texture) {
     box("#f7ebbf", x, 3.4, z, 0.4, 0.27, 0.4);
   }
   for (const [x, z] of layout.props.benches.points) box("#905235", x, 0.52, z, 0.65, 0.35, 2.12);
-  for (const s of [-1, 1]) box("#10533c", 43.3, 1.72, 11.25 + s * 3.7, 0.62, 3.44, 0.65);
-  box("#176b4a", 43.3, 3.76, 11.25, 0.62, 0.86, 8.1);
   const mat = new T.MeshLambertMaterial();
   for (const [k, items] of instances) {
     const mesh = new T.InstancedMesh(batches[k], mat, items.length);

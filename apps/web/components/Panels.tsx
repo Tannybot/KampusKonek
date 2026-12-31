@@ -3,7 +3,7 @@ import Passport from "./Passport";
 import { progress } from "@/lib/passport";
 import { Portrait } from "./Portrait";
 import { guideOrder } from "@/lib/guides";
-import { BookOpen, Map, Settings2, Users, Compass, View } from "lucide-react";
+import { BookOpen, Map, Settings2, Users, Compass, View } from "./Icons";
 import { editCharacter, locate, switchView } from "@/lib/game";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
@@ -16,12 +16,13 @@ import {
   ChevronRight,
   Footprints,
   MapPin,
+  PlaceIcon,
   Navigation,
   Search,
   BookMarked,
   Stamp,
   X,
-} from "lucide-react";
+} from "./Icons";
 import {
   active,
   planNumber,
@@ -97,7 +98,7 @@ function Directory({ map = false }: { map?: boolean }) {
               {isGuide(id) ? (
                 <Portrait id={id} />
               ) : (
-                <span className="thumb">{map ? planNumber(id) : <MapPin />}</span>
+                <span className="thumb">{map ? planNumber(id) : <PlaceIcon id={id} />}</span>
               )}
               <span>
                 {name}

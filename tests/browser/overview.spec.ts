@@ -45,6 +45,7 @@ test("Map and Aerial can navigate, inspect labels, zoom, orbit and start Walk", 
   await expect(atlas).not.toHaveAttribute("data-tilt", "0.58");
   await btn("Align to plan").click();
   await expect(atlas).toHaveAttribute("data-yaw", "0.00");
+  await expect(page.locator(".orient small")).toHaveText("0°");
   await btn("Zoom in").click();
   await expect(atlas).toHaveAttribute("data-zoom", "1.41");
   await btn("Fit campus").click();
@@ -58,6 +59,27 @@ test("Map and Aerial can navigate, inspect labels, zoom, orbit and start Walk", 
   await expect(page.locator(".atlas-route")).toBeVisible();
   await btn("Cancel route").click();
   await expect(page.locator(".atlas-route")).toHaveCount(0);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await btn("Aerial").click();
+  await expect(atlas).toHaveAttribute("data-yaw", "-0.59");
+  await expect(page.locator(".orient small")).toHaveText("326°");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const controls = document.querySelector(".camera-tools")!.getBoundingClientRect();
+        return Array.from(document.querySelectorAll(".atlas-pin")).some((pin) => {
+          if (getComputedStyle(pin).visibility === "hidden") return false;
+          const rect = pin.getBoundingClientRect();
+          return (
+            rect.left < controls.right &&
+            rect.right > controls.left &&
+            rect.top < controls.bottom &&
+            rect.bottom > controls.top
+          );
+        });
+      }),
+    )
+    .toBe(false);
   expect(errors).toEqual([]);
 });
 test("phone introductions, map focus and first meeting", async ({ browser }) => {
@@ -101,4 +123,26 @@ test("phone introductions, map focus and first meeting", async ({ browser }) => 
   await btn("Meet the guides").tap();
   await expect(page.locator(".meet-progress")).toContainText("1 / 7");
   await ctx.close();
+});
+
+test("the right-side aerial link frames the new wing and leaves normal views unchanged", async ({
+  page,
+}) => {
+  await page.goto("/?view=aerial&focus=right-side");
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  await btn("Enter campus").click({ timeout: 30000 });
+  const atlas = page.locator(".atlas.aerial");
+  await expect(atlas).toHaveAttribute("data-yaw", "-1.03", { timeout: 30000 });
+  await expect(atlas).toHaveAttribute("data-tilt", "0.64");
+  await expect(page.locator("#pin-alexander")).toBeHidden();
+  await btn("Fit campus").click();
+  await expect(atlas).toHaveAttribute("data-zoom", "0.72");
+  await btn("Map").click();
+  await expect(page).not.toHaveURL(/focus=right-side/);
+  await expect(btn("Exit Gate 2")).toBeVisible();
+  await btn("Exit Gate 2").click();
+  await expect(page.getByRole("dialog")).toContainText("Magallanes");
+  await btn("Close").click();
+  await btn("Aerial").click();
+  await expect(atlas).toHaveAttribute("data-yaw", "-0.59");
 });

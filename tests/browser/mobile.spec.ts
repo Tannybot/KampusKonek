@@ -7,6 +7,23 @@ test("phone 3D, camera swipe and guided walking without the API", async ({ page,
   await page.getByRole("button", { name: "Enter campus" }).click({ timeout: 30000 });
   await expect(page.locator(".hud")).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".world")).toHaveAttribute("data-quality", "low");
+  await expect(page.locator(".identity p")).toBeVisible();
+  await expect(page.locator(".quest-title")).toBeVisible();
+  await expect(page.locator(".minimap b")).toBeVisible();
+  await expect(page.locator(".walk-menu")).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 844 });
+    const [task, compass, minimap, stick, modes, run] = await Promise.all(
+      [".task", ".compass", ".minimap", ".joystick", ".modes", ".run"].map(async (selector) =>
+        page.locator(selector).evaluate((element) => element.getBoundingClientRect().toJSON()),
+      ),
+    );
+    expect(compass.left).toBeGreaterThan(task.right);
+    expect(minimap.top).toBeGreaterThan(compass.bottom);
+    expect(minimap.left).toBeGreaterThan(task.right);
+    expect(modes.left).toBeGreaterThan(stick.right);
+    expect(run.bottom).toBeLessThan(modes.top);
+  }
   const session = await context.newCDPSession(page);
   await session.send("Input.dispatchTouchEvent", {
     type: "touchStart",

@@ -1,8 +1,10 @@
-import { memo, useId, useRef, useState } from "react";
-import { Minus, Plus, Scan } from "lucide-react";
-import { at, details, isGuide, planNumber, useGame, walkTo } from "@/lib/game";
+import { memo, useId, useMemo, useRef, useState } from "react";
+import { Minus, Plus, Scan } from "@/components/Icons";
+import { at, details, ids, isGuide, planNumber, useGame, walkTo } from "@/lib/game";
 import { portraitSource } from "@/lib/guides";
 import layout from "@world/layout.json";
+import { isEastWing } from "@world/site";
+import { site } from "@/scene/site";
 import { trees, palms } from "@/scene/obstacles";
 const names: Record<string, string> = {
   "student-west": "Student Center",
@@ -22,27 +24,30 @@ const names: Record<string, string> = {
   "lab-3": "Lab 3",
 };
 const colors: Record<string, string> = {
-  lab: "#c8d8d3",
-  student: "#c8d8d3",
-  office: "#ccdbd4",
-  library: "#cad9d7",
-  clinic: "#cad9d7",
-  utility: "#d6dcd9",
-  space: "#d6dcd9",
-  cross: "#a5bdaf",
-  blue: "#cadae0",
+  lab: "#f2d097",
+  student: "#f3be83",
+  office: "#f5c194",
+  library: "#e9b777",
+  clinic: "#ffb2a1",
+  utility: "#d7dace",
+  space: "#d2d8c9",
+  cross: "#429173",
+  blue: "#92cedf",
 };
 const Plan = memo(function Plan({ mini }: { mini: boolean }) {
   const clip = useId();
   const edge = layout.outline.map((p) => p.join(",")).join(" ");
+  const road = `M${site.streetX(-84) + 4.5} -84 L${site.streetX(82) + 4.5} 82`;
+  const boundary = site.walls.map(({ a, b }) => `M${a.join(" ")}L${b.join(" ")}`).join("");
   return (
     <g pointerEvents="none">
-      <rect x="-160" y="-160" width="320" height="320" fill="#d9e7df" />
-      <path d="M40 -80L56 76" stroke="#faf8ed" strokeWidth="9" />
-      <path d="M40 -80L56 76" stroke="#b4c5bb" strokeWidth="7.8" />
+      <rect x="-160" y="-160" width="320" height="320" fill="#cde4cb" />
+      <path d={road} stroke="#faf8ed" strokeWidth="9" />
+      <path d={road} stroke="#b4c5bb" strokeWidth="7.8" />
+      <path d="M-65 80H65" stroke="#b4c5bb" strokeWidth="7" />
       {!mini && (
         <text
-          transform="translate(51,0) rotate(84)"
+          transform={`translate(${site.streetX(0) + 4.5},0) rotate(84)`}
           fontSize="2.7"
           fill="#364e47"
           fontWeight="700"
@@ -57,7 +62,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
           <polygon points={edge} />
         </clipPath>
       </defs>
-      <polygon points={edge} fill="#b7d4be" stroke="#6b897a" strokeWidth=".65" />
+      <polygon points={edge} fill="#a5d190" />
       <g clipPath={"url(#" + clip + ")"}>
         {layout.paths.map(([x, z, w, d], i) => (
           <rect key={i} x={x - w / 2} y={z - d / 2} width={w} height={d} fill="#fff9e8" />
@@ -113,7 +118,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
                 width={w}
                 height={d}
                 rx=".4"
-                fill={colors[kind] ?? "#cdd8d5"}
+                fill={isEastWing(id) ? "#67a8ac" : (colors[kind] ?? "#f5d9b0")}
                 stroke="#fffaed"
                 strokeWidth=".33"
               />
@@ -147,13 +152,47 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
         {trees.concat(palms).map(([px, pz], i) => (
           <g key={i}>
             <circle cx={px} cy={pz + 0.28} r="1.08" fill="#39875e" />
-            <circle cx={px - 0.1} cy={pz - 0.14} r="1.01" fill={i % 3 ? "#77a186" : "#8aad90"} />
+            <circle cx={px - 0.1} cy={pz - 0.14} r="1.01" fill={i % 3 ? "#6bb452" : "#8dc852"} />
           </g>
         ))}
+      </g>
+      <g strokeLinecap="round">
+        <path d={boundary} stroke="#215644" strokeWidth={mini ? 0.84 : 0.94} />
+        <path d={boundary} stroke="#f1edcf" strokeWidth=".36" />
+        {site.walls.map(({ a, b }, i) =>
+          [a, b].map(([x, z], j) => (
+            <circle key={i * 2 + j} cx={x} cy={z} r=".63" fill="#1d5e4d" />
+          )),
+        )}
       </g>
     </g>
   );
 });
+// Spread overlapping plan badges without changing where a route ends.
+// Prefer moving a guide portrait away from a numbered building entrance.
+function planPins(radius: number) {
+  const pins = Object.fromEntries(ids.map((id) => [id, [...at(id)]]));
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i],
+      a = pins[id];
+    for (let j = i + 1; j < ids.length; j++) {
+      const other = ids[j],
+        b = pins[other];
+      const dx = a[0] - b[0],
+        dy = a[1] - b[1],
+        distance = Math.hypot(dx, dy);
+      if (!distance || distance >= radius * 2.18) continue;
+      const shift = (radius * 2.18 - distance) / distance;
+      const share = isGuide(id) ? 1 : isGuide(other) ? 0 : 0.5;
+      a[0] += dx * shift * share;
+      a[1] += dy * shift * share;
+      b[0] -= dx * shift * (1 - share);
+      b[1] -= dy * shift * (1 - share);
+    }
+  }
+  return pins;
+}
+
 export default function CampusMap({ mini = false }: { mini?: boolean }) {
   const portraitClip = useId();
   const {
@@ -173,6 +212,8 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
   const view = mini
     ? [x - 26, z - 26, 52, 52]
     : [center[0] - width / 2, center[1] - height / 2, width, height];
+  const r = mini ? 1.49 : Math.min(2.8, 4 / zoom);
+  const pins = useMemo(() => planPins(mini ? 0 : r), [mini, r]);
   const anchor = useRef<number[] | null>(null);
   const dragged = useRef(false);
   const clamp = (p: number[], k: number) => [
@@ -223,7 +264,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
         // Where two areas overlap, prefer the nearest marker to the tap.
         const nearby = content.places
           .map(({ id }) => {
-            const [px, py] = at(id);
+            const [px, py] = pins[id];
             return { id, distance: Math.hypot(px - point.x, py - point.y) * matrix.a };
           })
           .filter((p) => p.distance <= 22)
@@ -242,7 +283,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
         </defs>
       )}
       {path.length > 1 &&
-        ["#ffffff", "var(--accent)"].map((color, i) => (
+        ["#fff8da", "#e88a19"].map((color, i) => (
           <polyline
             key={color}
             points={path.map((p) => p.join(",")).join(" ")}
@@ -262,14 +303,13 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
           r={1.45}
           stroke="white"
           strokeWidth={0.42}
-          fill="var(--accent)"
+          fill="#e88a19"
         />
       )}
       {content.places.map(({ id, name }) => {
-        const p = at(id),
+        const p = pins[id],
           guide = isGuide(id);
         if (mini && (Math.abs(x - p[0]) > 28 || Math.abs(z - p[1]) > 28)) return null;
-        const r = mini ? 1.49 : Math.min(2.8, 4 / zoom);
         return (
           <g
             key={id}
@@ -291,15 +331,15 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
               : {})}
           >
             <title>{name}</title>
-            <circle r={r * 1.3} fill="transparent" />
+            <circle r={r * 1.06} fill="transparent" />
             <circle
               r={r}
               fill={
                 destination === id || guide
-                  ? "var(--accent)"
+                  ? "#d4800e"
                   : visited.includes(id)
-                    ? "var(--accent)"
-                    : "var(--text-primary)"
+                    ? "#489d78"
+                    : "#095943"
               }
               stroke="white"
               strokeWidth=".29"
@@ -332,14 +372,14 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
         );
       })}
       <g transform={`translate(${x} ${z}) rotate(${(yaw * 180) / Math.PI})`} pointerEvents="none">
-        <path d="M0 0L-4 -7Q0 -9 4 -7Z" fill="var(--accent)" opacity=".22" />
-        <circle r="2.8" fill="var(--accent)" opacity=".27" />
+        <path d="M0 0L-4 -7Q0 -9 4 -7Z" fill="#2988fe" opacity=".22" />
+        <circle r="2.8" fill="#2196ff" opacity=".27" />
         <path
           d="M0 -2.7L2 1.95 L0 1.1L-2 1.95Z"
           stroke="white"
           strokeLinejoin="round"
           strokeWidth=".46"
-          fill="var(--accent)"
+          fill="#2378f5"
         />
       </g>
     </svg>

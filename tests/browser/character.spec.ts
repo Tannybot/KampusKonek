@@ -127,3 +127,55 @@ test("previous check-ins survive onboarding and cancelling edits", async ({ page
   await expect(page.locator(".passport-name")).toContainText("Thoughtful");
   await expect(page.locator(".passport-counter")).toContainText("1 of 5");
 });
+
+test("SNSU uniforms can be inspected, animated, saved and switched on a phone", async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const btn = (name: string) => button(page, name);
+  const uniform = (sex: string) =>
+    page.waitForResponse((r) => r.url().endsWith("/students/" + sex + ".glb") && r.ok());
+  const male = uniform("male");
+  await page.goto("/?view=walk");
+  await male;
+  await expect(btn("Male")).toHaveAttribute("aria-pressed", "true");
+  await Promise.all([uniform("female"), btn("Female").tap()]);
+  await btn("Inspect uniform").tap();
+  await btn("Preview wave").tap();
+  await expect(page.locator(".turntable")).toHaveAttribute("data-close", "true");
+  await expect(btn("Preview wave")).toHaveAttribute("aria-pressed", "true");
+  await btn("Show full uniform").tap();
+  for (const size of [
+    { width: 320, height: 640 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect(btn("Enter campus")).toBeInViewport({ ratio: 1 });
+    const choice = await btn("Thoughtful").boundingBox();
+    const enter = await btn("Enter campus").boundingBox();
+    expect(choice!.y + choice!.height).toBeLessThan(enter!.y);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await btn("Thoughtful").tap();
+  await btn("Style").tap();
+  await expect(page.locator(".char-steppers")).toContainText("SNSU uniform");
+  await expect(btn("Outfit color")).toHaveCount(0);
+  await expect(btn("Enter campus")).toBeInViewport({ ratio: 1 });
+  await btn("Enter campus").tap();
+  await expect(page.locator(".world canvas")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator(".walking-ui")).toBeVisible({ timeout: 30000 });
+  await page.goto("/?view=walk#character");
+  await expect(btn("Female")).toHaveAttribute("aria-pressed", "true");
+  await btn("Male").tap();
+  await expect(btn("Male")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".creator canvas")).toBeVisible();
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
