@@ -28,12 +28,14 @@ import { useStudent, useGuides } from "./student";
 import { useSeal } from "./materials";
 import { Portrait } from "@/components/Portrait";
 import { portalX, streetZ } from "./entrance";
+import { useHudLayout } from "./useHudLayout";
 
 const guideIds = layout.guides.map((g) => g.id);
 const blocks = layout.buildings.map((b) => b.rect);
 const point = new T.Vector3();
 function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () => void }) {
   const { camera, gl, size } = useThree();
+  const hud = useHudLayout();
   const seal = useSeal();
   const character = useGame((g) => g.character)!;
   const player = useStudent(character);
@@ -119,7 +121,8 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
       if (model.rig.visible) model.animate(t + i * 1.32, dt, 0, 0, range < 7);
     });
     const { yaw, pitch, zoom } = input;
-    const length = zoom * (size.width / size.height < 0.85 ? 1.3 : 1);
+    const aspect = size.width / size.height;
+    const length = zoom * (1.3 - 0.3 * T.MathUtils.smoothstep(aspect, 0.6, 1));
     const dx = -Math.sin(yaw),
       dz = Math.cos(yaw);
     let arm = wallClearance(site.walls, x, z, dx, dz, length);
@@ -129,9 +132,8 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
     camera.position.set(x + dx * arm, h, z + dz * arm);
     // Start outside the gate. Movement or camera input eases into the
     // familiar follow camera while the player's real position stays on the plan.
-    const aspect = size.width / size.height;
     const setback = Math.max(17.4, 16.7 / aspect);
-    const bearing = aspect < 0.85 ? 0.115 : 0.292;
+    const bearing = T.MathUtils.lerp(0.115, 0.292, T.MathUtils.smoothstep(aspect, 0.72, 1.04));
     exterior.set(
       portalX - Math.tan(bearing) * setback - T.MathUtils.smoothstep(aspect, 1.04, 1.48) * 2.66,
       1.82,
@@ -148,7 +150,8 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
     camera.updateMatrixWorld();
     models[0].rig.visible = !near;
     const target = g.destination || active(g).next?.id;
-    const seen: number[][] = [];
+    const { controls, markers, viewport } = hud.current;
+    const seen: DOMRect[] = [];
     for (const id of target ? [target, ...ids.filter((k) => k !== target)] : ids) {
       const el = document.getElementById("mark-" + id);
       if (!el) continue;
@@ -159,7 +162,12 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
       if (gate) point.set(portalX, 9.26, streetZ + 0.8);
       else point.set(pos[0], guide ? 2.37 : 3.25, pos[1]);
       point.project(camera);
+      if (id === "entrance") el.classList.toggle("portal-tag", gate);
+      if (id === "ronie") el.classList.toggle("street-guide", intro > 0.48);
+      const box = markers.get(el);
       const visible =
+        box &&
+        viewport &&
         point.z < 1 &&
         point.z > 0 &&
         Math.abs(point.x) < 0.95 &&
@@ -167,23 +175,36 @@ function Scene({ low, auto, adapt }: { low: boolean; auto: boolean; adapt: () =>
         (d < (guide ? 19 : 22) || id === target) &&
         (gate || d > (guide ? 1.2 : 3.1)) &&
         clear([x, z], pos, blocks, 0.05);
-      const px = (point.x * size.width) / 2,
-        py = (point.y * size.height) / 2;
-      if (visible && seen.some(([a, b]) => Math.abs(px - a) < 53 && Math.abs(py - b) < 64)) {
+      if (!visible) {
         el.style.visibility = "hidden";
         continue;
       }
-      if (visible) seen.push([px, py]);
-      el.style.visibility = visible ? "visible" : "hidden";
-      if (id === "entrance") el.classList.toggle("portal-tag", gate);
-      if (id === "ronie") el.classList.toggle("street-guide", intro > 0.48);
-      if (visible)
-        el.style.transform =
-          "translate(-50%,-100%) translate(" +
-          ((point.x + 1) * size.width) / 2 +
-          "px," +
-          ((1 - point.y) * size.height) / 2 +
-          "px)";
+      const px = ((point.x + 1) * size.width) / 2;
+      const py = ((1 - point.y) * size.height) / 2;
+      const width = Math.max(44, box.width);
+      const left = px - width / 2;
+      // The entrance label can sit below the minimap. Keep other labels
+      // above their anchors so they never cover the characters' faces.
+      const candidates = gate ? [py, py + 24, py + 48] : [py, py - 24, py - 48];
+      const y = candidates.find((bottom) => {
+        const overlaps = (r: DOMRect) =>
+          left < r.right + 5 &&
+          left + width > r.left - 5 &&
+          bottom > r.top - 5 &&
+          bottom - box.height < r.bottom + 5;
+        return (
+          left > viewport.left &&
+          left + width < viewport.right &&
+          bottom >= box.height &&
+          !controls.some(overlaps) &&
+          !seen.some(overlaps)
+        );
+      });
+      el.style.visibility = y === undefined ? "hidden" : "visible";
+      if (y !== undefined) {
+        seen.push(new DOMRect(left, y - box.height, width, box.height));
+        el.style.transform = `translate(-50%,-100%) translate(${px}px,${y}px)`;
+      }
     }
     if (endpoint.current) {
       const end = g.path.at(-1);

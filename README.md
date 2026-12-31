@@ -58,9 +58,9 @@ The loopback development launcher generates a private editor token in `.local/ad
 Open [Passport](http://localhost:3000/#passport) or press **P**. On a phone, choose a mission to see its route. You can add a nickname with the pencil. [Desktop passport](docs/passport.png) · [Phone route](docs/passport-mobile.png) · [Stamp collection](docs/stamps.png)
 
 1. Choose **Start mission** to walk automatically to the first missing stop. To follow a trail yourself, select the stop and choose **Navigate**.
-2. Auto walk checks you in on arrival. When walking manually, tap a nearby marker or press **E**. Reading a destination from a distance leaves the visit unchecked. Shared stops count toward every matching mission.
+2. Auto walk checks you in on arrival. When walking manually, tap a nearby marker or press **E**. Each check-in inks the matching part of your stamp and reveals a field note. You can visit stops in any order. Shared stops count toward every matching mission. Reading a destination from a distance leaves the visit unchecked.
 3. Choose **Next** to walk to the following stop. You can leave at any time and use **Continue mission** to resume at your first missing stop.
-4. Visiting all stops earns the route badge. Choose **Take stamp challenge** and answer the campus question to stamp your passport. You can retry and review the stops.
+4. Visiting all stops earns the route badge. Choose **Take stamp challenge** and drag the stamp onto your answer, tap a choice, or focus it and press **Enter**. If you miss, follow the hint or choose **Review stops** to read the field notes before trying again.
 5. **My stamps** shows the dated collection. Select any stamp to revisit the mission.
 
 The nickname, visits and stamps stay in the current browser or mobile WebView. Clearing site data removes them. Visits from earlier versions still count. Renaming a mission preserves its stamp. Changing its ordered stop list creates a new challenge. Custom missions use a question about their first stop.
@@ -84,7 +84,7 @@ Open **Menu → Campus plan** for the numbered plan. **Directory** lists places 
 | Action | Desktop | Touch |
 | --- | --- | --- |
 | Walk to a spot | Click the ground | Tap the ground |
-| Move or run | Arrow keys or WASD, hold Shift to run | Joystick, hold footprints to run |
+| Move or run | Arrow keys or WASD, hold Shift to run | Drag the joystick or start in the open space around it. Hold footprints to run. |
 | Look around | Drag or turn with J and L | Swipe the scene |
 | Zoom or recenter | Scroll or R | Return to start in Settings |
 | Interact | E or select a marker | Tap a marker or prompt |

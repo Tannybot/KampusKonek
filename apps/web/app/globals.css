@@ -10,31 +10,41 @@
   --accent-hover: #004e3a;
   --selected: #e1f3eb;
   --on-accent: #fff;
-  --s1: 8px;
-  --s2: 16px;
-  --s3: 24px;
-  --s4: 32px;
-  --s6: 48px;
-  --edge: var(--s3);
+  --s1: 0.5rem;
+  --s2: 1rem;
+  --s3: 1.5rem;
+  --s4: 2rem;
+  --s6: 3rem;
+  --edge: clamp(12px, 2.5vmin, 24px);
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
   --top: max(var(--edge), env(safe-area-inset-top));
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
   --face: "Manrope Variable", system-ui, sans-serif;
-  --title: 700 32px/1.25 var(--face);
-  --headline: 700 20px/1.2 var(--face);
-  --body: 500 16px/1.5 var(--face);
-  --caption: 500 13px/1.4 var(--face);
+  --title: 700 2rem/1.25 var(--face);
+  --headline: 700 1.25rem/1.2 var(--face);
+  --body-size: 16px;
+  --body: 500 var(--body-size)/1.5 var(--face);
+  --caption: 500 0.8125rem/1.4 var(--face);
   --curve: 16px;
   --round: 24px;
-  --hit: 48px;
+  --hit: var(--s6);
   --frost: rgb(255 255 255 / 0.9);
   --rim: inset 0 1px 0 #fffe, inset 0 -1px 0 #13332a1f, inset 1px 0 0 #fffb, inset -1px 0 0 #fffb;
   font: var(--body);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   color: var(--text-primary);
   background: var(--canvas);
 }
+@media (min-width: 1600px) {
+  :root {
+    --body-size: clamp(16px, 1.6vmin, 20px);
+  }
+}
 @media (max-width: 760px), (max-height: 560px) {
   :root {
-    --edge: var(--s2);
+    --edge: clamp(10px, 4vmin, 16px);
     --title: 700 24px/1.25 var(--face);
     --hit: 44px;
   }
@@ -254,7 +264,16 @@ textarea::placeholder {
   background: var(--canvas);
 }
 .loading {
-  gap: var(--s2);
+  gap: clamp(6px, 2dvh, 16px);
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  text-align: center;
+  overflow: auto;
+  justify-content: safe center;
+  touch-action: pan-y;
+}
+.loading img {
+  width: clamp(48px, 16dvh, 88px);
+  height: auto;
 }
 .loading h1 {
   font: var(--title);

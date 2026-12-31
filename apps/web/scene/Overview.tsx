@@ -13,6 +13,7 @@ import { gatewayAnchor, streetZ, portalX } from "./entrance";
 import { site, frontHeight, wingEave, wingRise } from "./site";
 import { disposeTree } from "./scenery";
 import { Portrait } from "@/components/Portrait";
+import { useHudLayout } from "./useHudLayout";
 
 const aliases: Record<string, string> = {
   "student-west": "Student Center",
@@ -257,20 +258,7 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
   useEffect(() => {
     invalidate();
   }, [labels, path, destination, invalidate]);
-  const measure = useRef(new Map<string, number>());
-  const controls = useRef<DOMRect[]>([]);
-  const names = useGame((s) => s.content.places);
-  const ready = useGame((s) => s.ready);
-  useEffect(() => {
-    if (!ready) return;
-    // Measure the HUD after it mounts and whenever its responsive layout changes.
-    // Keep layout reads out of the pan and zoom loop.
-    controls.current = Array.from(document.querySelectorAll(".atlas-ui > :not(.toast)"))
-      .map((el) => el.getBoundingClientRect())
-      .filter((rect) => rect.width > 0);
-    measure.current.clear();
-    invalidate();
-  }, [ready, names, size, aerial, destination, invalidate]);
+  const hud = useHudLayout();
   useFrame((_, dt) => {
     if (!read().ready) change({ ready: true });
     const p = pose.current,
@@ -316,6 +304,7 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
     }
     const width = size.width,
       h = size.height;
+    const { controls, markers, viewport } = hud.current;
     const taken: number[][] = [];
     const focus = request?.command === "focus" ? request.target : undefined;
     const order = [
@@ -345,13 +334,11 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
       pos.project(cam);
       const px = Math.round((1 + pos.x) * width * 0.5),
         py = Math.round((1 - pos.y) * h * 0.5);
-      let w = measure.current.get(id);
-      if (!w) {
-        w = element.offsetWidth;
-        measure.current.set(id, w);
-      }
-      const left = px - w / 2,
-        right = px + w / 2,
+      const box = markers.get(element);
+      if (!box || !viewport) continue;
+      const left = px - box.width / 2,
+        right = px + box.width / 2,
+        half = box.height / 2,
         space = 8;
       const allowed =
         self ||
@@ -365,21 +352,22 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
         allowed &&
         pos.z < 1 &&
         pos.z > -1 &&
-        left > 4 &&
-        right < width - 4 &&
-        py > 18 &&
-        py < h - 20
+        left > viewport.left + 4 &&
+        right < viewport.right - 4
           ? (self || guide ? [py] : [py, py + offset, py - offset]).find(
               (yValue) =>
-                !controls.current.some(
-                  (box) =>
-                    left < box.right + space &&
-                    right > box.left - space &&
-                    yValue > box.top - 24 &&
-                    yValue < box.bottom + 24,
+                yValue >= half &&
+                yValue <= h - half &&
+                !controls.some(
+                  (control) =>
+                    left < control.right + space &&
+                    right > control.left - space &&
+                    yValue > control.top - half &&
+                    yValue < control.bottom + half,
                 ) &&
                 !taken.some(
-                  ([l, r, j]) => left < r + space && right > l - space && Math.abs(j - yValue) < 48,
+                  ([l, r, j]) =>
+                    left < r + space && right > l - space && Math.abs(j - yValue) < box.height,
                 ),
             )
           : undefined;
@@ -552,7 +540,7 @@ export default function Overview() {
         >
           <span className="pin-content">
             {isGuide(id) ? <Portrait id={id} /> : <PlaceIcon id={id} size={16} />}
-            {originalNames.get(id) === name ? (aliases[id] ?? name) : name}
+            <span>{originalNames.get(id) === name ? (aliases[id] ?? name) : name}</span>
           </span>
         </button>
       ))}

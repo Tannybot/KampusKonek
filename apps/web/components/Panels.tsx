@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Passport from "./Passport";
+import { PassportStamp } from "./PassportStamp";
 import { progress } from "@/lib/passport";
 import { Portrait } from "./Portrait";
 import { guideOrder } from "@/lib/guides";
@@ -20,7 +21,6 @@ import {
   Navigation,
   Search,
   BookMarked,
-  Stamp,
   X,
 } from "./Icons";
 import {
@@ -146,17 +146,23 @@ function GuidePanel() {
           {met} / {people.length}
         </b>
       </div>
-      {people.map((p) => (
-        <button key={p.id} className="row guide-row" onClick={() => details(p.id)}>
-          <Portrait id={p.id} />
-          <span>
-            {p.name}
+      <div className="guide-roster">
+        {people.map((p) => (
+          <button key={p.id} className="guide-row" onClick={() => details(p.id)}>
+            <span className="guide-sprite">
+              <Portrait id={p.id} />
+              {visited.includes(p.id) && (
+                <span className="guide-check">
+                  <Check size={16} strokeWidth={3} />
+                  <span className="sr-only">Met</span>
+                </span>
+              )}
+            </span>
+            <strong>{p.name}</strong>
             <small>{p.category.split(" · ").at(-1)}</small>
-          </span>
-          {visited.includes(p.id) && <Check />}
-          <ChevronRight />
-        </button>
-      ))}
+          </button>
+        ))}
+      </div>
       {mission && mission.steps.some((id) => !visited.includes(id)) && (
         <Button
           className="guide-start"
@@ -220,11 +226,11 @@ function Place({ passport }: { passport: (id: string) => void }) {
   const here = inRange(position, selected);
   const path = route(layout, position, selected);
   const { mission, next } = active(g);
-  const checkpoint =
-    here &&
-    [mission, ...content.missions.filter((m) => m !== mission)].find(
-      (m) => m.steps.includes(selected) && !progress(m, g.visited, g.stamps).date,
-    );
+  const [checkpoint, ...shared] = here
+    ? [mission, ...content.missions.filter((m) => m !== mission)].filter(
+        (m) => m.steps.includes(selected) && !progress(m, g.visited, g.stamps).date,
+      )
+    : [];
   const checkIn = checkpoint && progress(checkpoint, g.visited, g.stamps);
   return (
     <div className="details">
@@ -252,12 +258,15 @@ function Place({ passport }: { passport: (id: string) => void }) {
       )}
       {checkpoint && checkIn && (
         <button className="checkin-strip" onClick={() => passport(checkpoint.id)}>
-          <Stamp />
+          <PassportStamp mission={checkpoint} status={checkIn} miniature />
           <span>
-            <b>{checkIn.next ? "Passport check-in" : "Take stamp challenge"}</b>
+            <b>{checkIn.next ? "Field note collected" : "Take stamp challenge"}</b>
             <small>
               {checkpoint.name} · {checkIn.count}/{checkpoint.steps.length} stops
             </small>
+            {shared.length > 0 && (
+              <small>Also counts toward {shared.map((m) => m.name).join(", ")}</small>
+            )}
           </span>
           <ChevronRight />
         </button>
@@ -410,6 +419,7 @@ export default function Panels() {
         >
           <motion.section
             className={"panel " + (wide ? "wide" : panel === "missions" ? "passport" : "")}
+            data-panel={panel}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.17 }}
@@ -465,8 +475,9 @@ export default function Panels() {
                         the 2D map.
                       </p>
                       <p>
-                        Move with the arrow keys, WASD or the touch joystick. Hold Shift or the
-                        footprints to run. Turn the camera with J and L.
+                        Move with the arrow keys, WASD or the joystick. On a phone, drag the stick
+                        or start a drag in the open space around it to place it under your thumb.
+                        Hold Shift or the footprints to run. Turn the camera with J and L.
                       </p>
                       <p>
                         On a standard gamepad, move with the left stick and look with the right.
@@ -481,8 +492,9 @@ export default function Panels() {
                         describe the simulation. Confirm actual entrances and routes on campus.
                       </p>
                       <p>
-                        Open your passport to start a mission. Check in at every stop, then answer a
-                        campus question to earn a stamp. Your passport stays on this device.
+                        Open your passport to start a mission. Collect field notes at every stop.
+                        Drag the stamp onto your answer or select a choice to finish the challenge.
+                        Your passport stays on this device.
                       </p>
                       <p>M · Campus plan　 P · Passport　 I · Directory　 / · Search</p>
                     </>

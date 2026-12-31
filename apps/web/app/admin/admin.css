@@ -1,6 +1,8 @@
 .admin {
   min-height: 100dvh;
   background: var(--canvas);
+  padding-bottom: var(--bottom);
+  overflow-wrap: anywhere;
 }
 .admin header,
 .admin nav button,
@@ -13,7 +15,8 @@
   gap: var(--s1);
 }
 .admin header {
-  padding: var(--s2) var(--edge);
+  padding: max(var(--s2), env(safe-area-inset-top)) var(--right) var(--s2) var(--left);
+  flex-wrap: wrap;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -38,11 +41,11 @@
 }
 .admin .workspace {
   display: grid;
-  grid-template-columns: 288px minmax(0, 1fr);
+  grid-template-columns: clamp(224px, 28%, 18rem) minmax(0, 1fr);
   gap: var(--s3);
-  max-width: 1056px;
+  max-width: 66rem;
   margin: var(--s4) auto;
-  padding: 0 var(--edge);
+  padding: 0 var(--right) 0 var(--left);
 }
 .admin nav,
 .admin form {
@@ -54,8 +57,8 @@
   padding: var(--s4);
 }
 .admin .login {
-  max-width: min(448px, 100% - 2 * var(--edge));
-  margin: var(--s6) auto;
+  max-width: min(28rem, 100% - 2 * max(var(--left), var(--right)));
+  margin: clamp(12px, 5dvh, 48px) auto 0;
 }
 .admin h1 {
   font: var(--title);
@@ -70,9 +73,9 @@
   margin: var(--s2) 0 var(--s1);
 }
 .admin nav {
-  max-height: calc(100dvh - 2 * var(--edge));
+  max-height: calc(100dvh - var(--top) - var(--bottom));
   position: sticky;
-  top: var(--edge);
+  top: var(--top);
   overflow-y: auto;
   padding: var(--s2);
   scrollbar-width: thin;
@@ -98,6 +101,10 @@
   margin-bottom: var(--s2);
   display: block;
 }
+.admin fieldset,
+.admin select {
+  min-width: 0;
+}
 .admin :is(input, textarea, select) {
   font: var(--body);
   border: 1px solid var(--border);
@@ -115,6 +122,10 @@
 .admin .publish,
 .admin .remove-mission {
   margin-top: var(--s3);
+}
+.admin .publish,
+.admin .step {
+  flex-wrap: wrap;
 }
 .admin .remove-mission {
   font: var(--caption);
@@ -150,13 +161,25 @@
   .admin .step {
     font: var(--caption);
   }
-  .admin .step {
-    flex-wrap: wrap;
-  }
   .admin header strong {
     font-size: 16px;
   }
   .admin header img {
     width: 32px;
+  }
+}
+@media (min-width: 620px) and (max-height: 560px) {
+  .admin .workspace {
+    grid-template-columns: minmax(190px, 32%) minmax(0, 1fr);
+  }
+  .admin nav {
+    position: sticky;
+    max-height: calc(100dvh - var(--top) - var(--bottom));
+  }
+  .admin header {
+    padding-block: var(--top) var(--s1);
+  }
+  .admin form {
+    padding: var(--s2);
   }
 }

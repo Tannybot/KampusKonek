@@ -1,19 +1,28 @@
+.hud,
+.flat-view {
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+}
 .hud {
   --gold: #ffd34f;
   --ink: #12342f;
-  --frost: #ffffffef;
-  --rim: 0 4px 18px #132f3a24, 0 2px 4px #172d2810;
+  --frost: rgb(255 255 255 / 92%);
+  --rim: 0 4px 16px #132f3a20, 0 1px 3px #172d2814;
+  --quest-width: clamp(224px, 17.5vw, 15rem);
   pointer-events: none;
   z-index: 3;
 }
 .walking-ui,
 .atlas-ui {
-  --edge: clamp(18px, 2.15vw, 36px);
+  --edge: clamp(16px, min(2.4vw, 3.5dvh), 40px);
   --top: max(var(--edge), env(safe-area-inset-top));
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
 }
 .walking-ui {
   background: linear-gradient(#142d3c1e, transparent 18%, transparent 73%, #192e301f);
+}
+.atlas-ui {
+  container-type: inline-size;
 }
 .hud .glass,
 .hud .modes {
@@ -60,12 +69,19 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.marker strong,
+.pin-content > span {
+  max-width: min(60vw, 300px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .pin-content {
-  background: var(--surface);
-  padding: 0 11px 0 8px;
+  background: rgb(255 255 255 / 95%);
+  padding: 0 10px 0 8px;
   gap: 5px;
-  height: 29px;
-  font-weight: 800;
+  height: 1.75rem;
+  font-size: 0.75rem;
+  font-weight: 750;
   border-radius: 99px;
   box-shadow: 0 2px 6px #0f382826;
   transition:
@@ -123,8 +139,7 @@
   top: var(--top);
 }
 .atlas-left,
-.minimap,
-.joystick {
+.minimap {
   left: var(--edge);
 }
 .atlas-menu,
@@ -138,7 +153,7 @@
   gap: 14px;
 }
 .hud .atlas-brand {
-  height: 62px;
+  height: 3.375rem;
   padding: 0 17px 0 13px;
   gap: 11px;
   border-radius: 18px;
@@ -151,32 +166,32 @@
   font-weight: inherit;
 }
 .atlas-brand small {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
 }
 .hud .atlas-menu,
 .hud .atlas-search {
-  height: 56px;
+  height: 3.375rem;
   padding: 0 18px;
   gap: 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink);
 }
 .hud .atlas-menu {
-  width: 108px;
+  width: 6.75rem;
   border-radius: 18px;
   font-weight: 800;
 }
 .hud .atlas-search {
-  width: 355px;
+  width: clamp(240px, 21vw, 20rem);
   border-radius: 99px;
 }
 .atlas-search span {
   color: #506663;
 }
 .atlas-ui .kk-icon {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .atlas-search img {
   display: none;
@@ -199,15 +214,15 @@
   margin-left: auto;
 }
 .atlas-actions {
-  right: calc(var(--edge) + 120px);
+  right: calc(var(--edge) + 7.5rem);
   gap: 12px;
 }
 .atlas-actions button {
-  height: 56px;
+  height: 3.375rem;
   padding: 0 16px;
   border-radius: 99px;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 800;
 }
 .atlas-actions .passport-launch {
@@ -243,7 +258,7 @@
   font-variant-numeric: tabular-nums;
 }
 .camera-tools {
-  top: calc(var(--top) + 76px);
+  top: calc(var(--top) + 4.5rem);
   display: grid;
   gap: 12px;
 }
@@ -253,12 +268,12 @@
   overflow: hidden;
 }
 .camera-tools > div {
-  padding: 2px 4px;
+  padding: 2px;
   border-radius: 18px;
 }
 .camera-tools button {
   width: 100%;
-  min-height: 46px;
+  min-height: 2.875rem;
 }
 .camera-tools button + button {
   border-top: 1px solid #13332a1a;
@@ -281,7 +296,6 @@
   font-weight: 800;
 }
 .modes,
-.joystick,
 .keybar,
 .atlas-hint {
   bottom: var(--bottom);
@@ -298,24 +312,24 @@
   translate: -50% 0;
 }
 .modes {
-  width: 370px;
-  padding: 7px;
+  width: 21.5rem;
+  padding: 5px;
   max-width: calc(100% - 2 * var(--edge));
   border-radius: 22px;
 }
 .hud .modes button {
   min-width: 0;
   padding: 0;
-  min-height: 52px;
-  gap: 10px;
-  font-size: 15px;
+  min-height: var(--s6);
+  gap: 8px;
+  font-size: 0.875rem;
   font-weight: 800;
   color: inherit;
   border-radius: 17px;
 }
 .modes svg {
-  width: 21px;
-  height: 21px;
+  width: 1.3125rem;
+  height: 1.3125rem;
   stroke-width: 2;
 }
 .hud .modes button[aria-pressed="true"] {
@@ -358,12 +372,17 @@
   overflow-wrap: anywhere;
 }
 .route small,
+.atlas-route small,
+.meter b {
+  font-variant-numeric: tabular-nums;
+}
+.route small,
 .atlas-route small {
   display: block;
   color: var(--text-secondary);
 }
 .atlas-route {
-  bottom: calc(var(--bottom) + 80px);
+  bottom: calc(var(--bottom) + 5rem);
 }
 .toast {
   top: calc(var(--top) + 160px);
@@ -378,14 +397,18 @@
 .identity {
   top: var(--top);
   left: var(--edge);
-  padding: 12px 18px 13px 13px;
+  width: var(--quest-width);
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   gap: 11px;
   border-radius: 19px;
 }
+.identity img {
+  width: 2.5rem;
+}
 .identity h1 {
-  font-size: 22px;
+  font-size: 1.25rem;
   font-weight: 850;
   letter-spacing: -1.1px;
   line-height: 1.2;
@@ -396,12 +419,13 @@
 }
 .identity p {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: 7px;
   font-weight: 710;
   color: #516b64;
   margin-top: 3px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   letter-spacing: 0.04px;
 }
 .identity p b {
@@ -415,10 +439,12 @@
   font-weight: 800;
 }
 .hud .task {
-  top: calc(var(--top) + 88px);
+  top: calc(var(--top) + 4.875rem);
   left: var(--edge);
-  width: 243px;
+  width: var(--quest-width);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   justify-content: stretch;
   border: 0;
   text-align: left;
@@ -430,7 +456,7 @@
   box-shadow:
     0 5px 18px #0f2a2638,
     inset 0 0 0 1px #ffffff30;
-  padding: 16px 18px 14px;
+  padding: 12px 15px;
 }
 .quest-title,
 .meter {
@@ -441,7 +467,7 @@
 .quest-title {
   justify-content: flex-start;
   text-transform: uppercase;
-  font-size: 10.5px;
+  font-size: 0.66rem;
   line-height: 1.5;
   letter-spacing: 1.36px;
   color: var(--gold);
@@ -454,8 +480,8 @@
   opacity: 0.85;
 }
 .task strong {
-  font-size: 16px;
-  line-height: 1.45;
+  font-size: 0.9375rem;
+  line-height: 1.35;
   letter-spacing: -0.33px;
   font-weight: 770;
 }
@@ -481,29 +507,29 @@
   letter-spacing: 1.1px;
 }
 .tools {
-  gap: 11px;
+  gap: 12px;
 }
 .tools button {
-  height: 48px;
+  height: var(--s6);
   border-radius: 30px;
 }
 .tools .circle {
-  width: 48px;
+  width: var(--s6);
 }
 .tools svg {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   color: var(--ink);
 }
 .tools .search {
   gap: 12px;
   padding: 0 12px 0 17px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 650;
   color: #506663;
 }
 .search kbd {
-  margin-left: 52px;
+  margin-left: 24px;
   border: 1px solid #dae3de;
   color: inherit;
 }
@@ -562,7 +588,7 @@
   bottom: var(--bottom);
   left: var(--edge);
   border-radius: 50%;
-  height: clamp(162px, 14vw, 204px);
+  height: clamp(136px, min(13vw, 20dvh), 11.5rem);
   aspect-ratio: 1;
   padding: 5px;
   box-shadow: 0 5px 20px #12362e3b;
@@ -600,22 +626,22 @@
 .dock {
   right: var(--edge);
   bottom: var(--bottom);
-  padding: 7px;
+  padding: 5px;
   gap: 0;
   border-radius: 22px;
 }
 .hud .dock button {
   flex-direction: column;
-  font-size: 11px;
-  min-width: 72px;
-  min-height: 59px;
-  padding: 7px 10px;
+  font-size: 0.75rem;
+  min-width: 4.25rem;
+  min-height: 3.25rem;
+  padding: 6px 9px;
   font-weight: 780;
-  gap: 5px;
+  gap: 3px;
   border-radius: 15px;
 }
 .dock svg {
-  height: 23px;
+  height: 20px;
   color: #11644f;
   stroke-width: 2.1;
 }
@@ -623,8 +649,8 @@
   top: calc(var(--top) + 72px);
 }
 .hud .interact {
-  bottom: calc(var(--bottom) + 82px);
-  min-height: 47px;
+  bottom: calc(var(--bottom) + 4.625rem);
+  min-height: 2.9375rem;
   width: max-content;
   max-width: calc(100% - 2 * var(--edge));
   padding: 8px 18px;
@@ -632,7 +658,7 @@
   background: var(--gold);
   box-shadow: 0 4px 15px #162e2730;
   color: #1d382d;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 800;
   gap: 12px;
 }
@@ -749,8 +775,11 @@
   border-radius: 50%;
   background: #087459;
 }
+.game:has(.flat-view) {
+  background: #cde4cb;
+}
 .flat-view {
-  padding: 96px 0;
+  padding: calc(var(--top) + 4.5rem) 0 calc(var(--bottom) + 4.75rem);
   background: #cde4cb;
 }
 .flat-view .plan-frame {
@@ -763,6 +792,20 @@
 .flat-view + .hud .route {
   top: auto;
   bottom: var(--bottom);
+}
+@media (pointer: fine) and (min-width: 801px) and (min-height: 561px) {
+  .flat-view + .hud .route,
+  .flat-view + .hud:not(:has(.route)) .interact {
+    left: var(--edge);
+    translate: none;
+    bottom: var(--bottom);
+    max-width: calc(100% - 2 * var(--edge) - 248px);
+  }
+  .flat-view + .hud .route + .interact {
+    left: var(--edge);
+    translate: none;
+    bottom: calc(var(--bottom) + 88px);
+  }
 }
 .keybar {
   padding: 0 var(--s2);
@@ -802,7 +845,22 @@
     display: none;
   }
 }
-@media (max-width: 1000px) {
+/* A tablet's side insets can leave less room than its viewport suggests. */
+@media (min-width: 1001px) and (min-height: 561px) {
+  @container (max-width: 980px) {
+    .hud .atlas-search {
+      width: auto;
+    }
+    .atlas-search kbd {
+      display: none;
+    }
+    .guide-invite .portrait {
+      width: 26px;
+      height: 26px;
+    }
+  }
+}
+@media (max-width: 1000px), (orientation: landscape) and (max-height: 560px) {
   .atlas-actions {
     right: auto;
     top: auto;
@@ -833,20 +891,21 @@
     font: var(--caption);
     font-weight: 700;
   }
-  .flat-view + .hud .route {
-    bottom: calc(var(--bottom) + 80px);
-  }
 }
-@media (max-width: 800px) {
+@media (max-width: 800px), (orientation: landscape) and (max-height: 560px) {
+  .hud {
+    --quest-width: clamp(180px, 49vw, 200px);
+  }
   .hud .atlas-brand {
     display: none;
   }
   .walking-ui,
   .atlas-ui {
-    --edge: 14px;
+    --edge: clamp(10px, 4.1vmin, 24px);
   }
   .atlas-left {
     right: calc(var(--edge) + 76px);
+    max-width: 380px;
   }
   .hud .atlas-search {
     width: 100%;
@@ -868,7 +927,7 @@
     display: none;
   }
   .hud .atlas-menu {
-    width: 60px;
+    width: 56px;
     height: 52px;
     padding: 0;
     gap: 0;
@@ -877,8 +936,8 @@
     flex-direction: column;
   }
   .camera-tools {
-    top: calc(var(--top) + 67px);
-    gap: 9px;
+    top: calc(var(--top) + 68px);
+    gap: 12px;
   }
   .camera-tools > div {
     padding: 2px 1px;
@@ -890,19 +949,20 @@
     min-height: 49px;
   }
   .atlas-actions {
-    width: max-content;
+    width: min(344px, 100% - 2 * var(--edge));
     max-width: calc(100% - 2 * var(--edge));
-    gap: 8px;
-    bottom: calc(var(--bottom) + 78px);
+    gap: 12px;
+    bottom: calc(var(--bottom) + 74px);
   }
   .atlas-actions button {
+    flex: auto;
     height: 44px;
     font-size: 12px;
     gap: 6px;
     padding: 0 12px;
   }
   .atlas-ui .modes {
-    width: min(324px, 100% - 2 * var(--edge));
+    width: min(344px, 100% - 2 * var(--edge));
     padding: 5px;
   }
   .atlas-ui .modes button {
@@ -922,7 +982,7 @@
   }
   .identity {
     gap: 7px;
-    padding: 9px 11px;
+    padding: 9px 8px;
     border-radius: 15px;
   }
   .identity img {
@@ -933,7 +993,7 @@
     letter-spacing: -0.8px;
   }
   .identity p {
-    font-size: 9px;
+    font-size: 9.5px;
     gap: 4px;
     margin-top: 1px;
   }
@@ -943,30 +1003,20 @@
   }
   .tools .circle,
   .tools .search {
-    position: relative;
-    min-width: 38px;
-    min-height: 39px;
-    width: 38px;
-    height: 39px;
+    width: 44px;
+    height: 44px;
   }
   .tools {
-    gap: 6px;
-  }
-  /* Keep the compact toolbar tappable without enlarging its circles. */
-  .tools button:before {
-    content: "";
-    position: absolute;
-    inset: -3px;
+    gap: 8px;
   }
   .hud .task {
-    top: calc(var(--top) + 62px);
-    width: 180px;
-    padding: 11px 13px;
+    top: calc(var(--top) + 68px);
+    padding: 11px 12px;
     border-radius: 15px;
     gap: 4px;
   }
   .quest-title {
-    font-size: 9px;
+    font-size: 10px;
     letter-spacing: 0.86px;
     gap: 5px;
   }
@@ -980,14 +1030,14 @@
     height: 3px;
   }
   .meter b {
-    font-size: 9px;
+    font-size: 10px;
   }
   .dock {
     border-radius: 18px;
     padding: 5px;
   }
   .hud .dock button {
-    font-size: 10px;
+    font-size: 11px;
     min-width: 54px;
     min-height: 44px;
     padding: 6px;
@@ -1069,14 +1119,27 @@
   .flat-view + .hud .task {
     display: none;
   }
-  .flat-view + .hud .mode-banner {
-    top: calc(var(--top) + 56px);
-  }
   .flat-view {
-    padding: 128px 0 144px;
+    padding: calc(var(--top) + 124px) 0 calc(var(--bottom) + 144px);
+  }
+  .flat-view .plan-frame {
+    position: static;
+    width: min(100% - 2 * var(--edge), 76dvh);
+    overflow: visible;
+  }
+  .flat-view + .hud .mode-banner,
+  .flat-view .zoom-tools {
+    top: calc(var(--top) + 66px);
+    min-height: 46px;
+  }
+  .flat-view + .hud .mode-banner {
+    left: var(--edge);
+    translate: none;
   }
   .flat-view .zoom-tools {
-    right: var(--s1);
+    right: var(--edge);
+    display: flex;
+    transform: none;
   }
   .flat-view + .hud .dock {
     right: var(--edge);
@@ -1090,13 +1153,23 @@
     gap: var(--s1);
   }
   .toast {
-    top: 44%;
+    padding: 10px 14px;
   }
 }
 @media (pointer: coarse), (max-width: 800px) {
   .minimap {
-    bottom: calc(var(--bottom) + 126px);
+    bottom: calc(var(--bottom) + 148px);
     height: 126px;
+  }
+  .hud .stick-zone {
+    --radius: clamp(40px, 10.5vw, 48px);
+    display: block;
+    left: var(--edge);
+    bottom: var(--bottom);
+    width: min(34%, 260px);
+    min-width: calc(2 * var(--radius));
+    height: min(36%, 300px);
+    pointer-events: none;
   }
   .hud .joystick,
   .hud .run {
@@ -1110,13 +1183,17 @@
     color: white;
   }
   .joystick {
-    width: 96px;
-    height: 96px;
-    bottom: var(--bottom);
+    position: absolute;
+    pointer-events: auto;
+    width: calc(2 * var(--radius));
+    aspect-ratio: 1;
+    left: min(100% - var(--radius), var(--radius) + min(5vw, 36px));
+    top: calc(100% - var(--radius) - clamp(18px, 4dvh, 36px));
+    translate: -50% -50%;
   }
   .joystick span {
-    width: 46px;
-    height: 46px;
+    width: 50%;
+    aspect-ratio: 1;
     border-radius: 50%;
     background: #fffdf9ee;
     box-shadow: 0 2px 10px #162c2433;
@@ -1146,19 +1223,20 @@
     font: var(--caption);
     font-weight: 700;
   }
-  .flat-view + .hud .joystick {
-    bottom: var(--bottom);
+  .flat-view + .hud .stick-zone {
+    height: 140px;
+    width: min(40%, 100% - 2 * var(--edge) - 200px);
   }
   .flat-view + .hud .run {
     bottom: calc(var(--bottom) + 80px);
   }
   .flat-view + .hud .route,
   .flat-view + .hud .interact {
-    bottom: calc(var(--bottom) + 120px);
+    bottom: calc(var(--bottom) + 144px);
     max-width: calc(100% - 2 * var(--edge));
   }
   .flat-view:has(+ .hud :is(.route, .interact)) {
-    padding-bottom: calc(var(--bottom) + 192px);
+    padding-bottom: calc(var(--bottom) + 226px);
   }
   .flat-view + .hud .keybar {
     display: none;
@@ -1171,7 +1249,7 @@
     padding-inline: 6px 9px;
   }
   .atlas-actions button {
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
   .flat-view + .hud .dock button {
     min-width: 64px;
@@ -1179,15 +1257,22 @@
   .flat-view + .hud .dock {
     padding: var(--s1) 0;
   }
-  .flat-view + .hud .joystick {
-    width: 80px;
-    height: 80px;
-  }
   .flat-view + .hud .run {
-    bottom: calc(var(--bottom) + 56px);
+    bottom: calc(var(--bottom) + 74px);
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 370px) {
+  .hud {
+    --quest-width: clamp(156px, 48vw, 172px);
+  }
+  .tools {
+    gap: 4px;
+  }
+  .tools .circle,
+  .tools .search {
+    min-width: 40px;
+    width: 40px;
+  }
   .identity {
     gap: 4px;
     padding-inline: 6px;
@@ -1196,10 +1281,16 @@
     font-size: 15px;
   }
   .identity p {
-    font-size: 8px;
+    font-size: 8.5px;
   }
   .identity img {
     width: 26px;
+  }
+  .hud .task {
+    padding-inline: 9px;
+  }
+  .quest-title {
+    letter-spacing: 0.4px;
   }
   .guide-invite .portrait:not(:first-child) {
     display: none;
@@ -1213,42 +1304,98 @@
   .flat-view + .hud .dock button {
     min-width: 56px;
   }
+  .flat-view:has(+ .hud .route) {
+    padding-bottom: calc(var(--bottom) + 250px);
+  }
 }
-@media (max-height: 560px) and (min-width: 561px) {
+/* Keep the middle of the scene clear on tablets and small laptops. */
+@media (min-width: 641px) and (min-height: 561px) {
+  .walking-ui .modes {
+    max-width: calc(100% - 2 * var(--edge) - 308px);
+  }
+  .walking-ui .route {
+    top: calc(var(--top) + var(--hit) + 16px);
+    bottom: auto;
+    left: auto;
+    right: var(--edge);
+    translate: none;
+    width: max-content;
+    max-width: min(420px, 100% - var(--quest-width) - 2 * var(--edge) - 20px);
+    font: var(--caption);
+    font-weight: 700;
+  }
+  /* A nearby place can still be explored while another route is paused. */
+  @media (pointer: coarse), (max-width: 800px) {
+    .flat-view + .hud .route:has(+ .interact) {
+      left: var(--edge);
+      translate: none;
+      max-width: calc(60% - var(--edge) - 8px);
+    }
+    .flat-view + .hud .route + .interact {
+      left: auto;
+      right: var(--edge);
+      translate: none;
+      max-width: calc(40% - var(--edge) - 8px);
+    }
+  }
+}
+@media (min-width: 744px) and (max-width: 1000px) and (min-height: 561px) {
+  .atlas-actions,
+  .hud .atlas-route {
+    left: var(--edge);
+    translate: none;
+    bottom: var(--bottom);
+    max-width: calc(100% - 2 * var(--edge) - 336px);
+  }
+  .atlas-ui .modes {
+    width: 312px;
+    left: auto;
+    right: var(--edge);
+    translate: none;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .hud,
+  .flat-view {
+    --edge: 12px;
+    --top: max(var(--edge), env(safe-area-inset-top));
+    --bottom: max(var(--edge), env(safe-area-inset-bottom));
+    --rail: clamp(168px, 24%, 220px);
+  }
+  .atlas-left {
+    width: min(340px, 100% - 100px);
+  }
   .atlas-actions {
+    width: max-content;
     left: var(--edge);
     bottom: var(--bottom);
     translate: none;
   }
   .atlas-actions .guide-invite span,
   .atlas-actions .passport-launch span,
-  .hud .screen,
-  .atlas-hint,
-  .walking-ui .dock,
   .hud .keybar,
-  .hud .minimap,
+  .hud .identity,
   .compass {
     display: none;
   }
-  .modes,
-  .atlas-ui .modes {
-    left: auto;
-    right: var(--edge);
+  .hud .modes {
     translate: none;
     width: 288px;
-    padding: 0 var(--s1);
+    padding: 4px;
   }
   .hud .modes button {
     font-size: 13px;
     gap: 5px;
+    min-height: 44px;
   }
-  .hud .walk-menu {
-    display: flex;
+  .atlas-ui .modes {
+    left: auto;
+    right: var(--edge);
   }
   .camera-tools {
     display: flex;
     flex-direction: column;
-    top: calc(var(--top) + 72px);
+    top: calc(var(--top) + 62px);
   }
   .camera-tools > div {
     display: flex;
@@ -1262,74 +1409,157 @@
   .orient small {
     display: none;
   }
-  .atlas-route {
+  .hud .atlas-route {
     bottom: var(--bottom);
     left: var(--edge);
     translate: none;
-    max-width: calc(100% - 352px);
+    max-width: calc(100% - 2 * var(--edge) - 300px);
+  }
+  .walking-ui {
+    --task-width: clamp(136px, 28%, 180px);
+  }
+  .walking-ui .task {
+    top: var(--top);
+    width: var(--task-width);
+    padding: 9px;
+  }
+  .task strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .walking-ui .modes {
+    top: var(--top);
+    bottom: auto;
+    left: calc(var(--edge) + var(--task-width) + 8px);
+    right: calc(var(--edge) + 156px);
+    width: auto;
+    max-width: 288px;
+    margin-inline: auto;
+  }
+  .minimap {
+    top: calc(var(--top) + 66px);
+    bottom: auto;
+    right: var(--edge);
+    left: auto;
+    height: clamp(78px, 24dvh, 108px);
+  }
+  .hud .stick-zone {
+    --radius: clamp(40px, 12dvh, 52px);
+    width: min(32%, 300px);
+    height: 48%;
   }
   .joystick {
-    bottom: var(--bottom);
+    left: 50%;
+    top: max(var(--radius), 85% - var(--radius));
   }
-  .hud .interact,
-  .hud .route {
+  .walking-ui .run {
+    right: calc(var(--edge) + 8%);
+    bottom: calc(var(--bottom) + 12%);
+  }
+  .walking-ui .interact,
+  .walking-ui .route {
     bottom: var(--bottom);
-    top: auto;
-    left: calc(50% - 80px);
-    max-width: calc(100vw - 432px);
-    min-height: 48px;
-    font: var(--caption);
-    font-weight: 700;
+    max-width: 44%;
+    min-height: 44px;
     padding-inline: var(--s1);
   }
+  .walking-ui .route:has(+ .interact) {
+    bottom: calc(var(--bottom) + 70px);
+  }
+  .walking-ui .toast {
+    top: calc(var(--top) + 96px);
+    max-width: calc(100% - 2 * var(--edge) - 216px);
+  }
+  .route > svg,
+  .atlas-route > svg,
   .hud .interact kbd {
     display: none;
   }
-  .flat-view {
-    padding: 8px 0;
+  .route div,
+  .atlas-route > span {
+    margin: 0;
+  }
+  .route small,
+  .atlas-route small {
+    font-size: 11px;
+  }
+  .flat-view,
+  .flat-view:has(+ .hud :is(.route, .interact)) {
+    padding: max(6px, env(safe-area-inset-top)) 0 max(6px, env(safe-area-inset-bottom));
   }
   .flat-view .plan-frame {
-    width: 54vw;
+    position: static;
+    width: calc(100% - 2 * var(--rail));
+    overflow: visible;
   }
-  .flat-view + .hud .dock {
-    right: var(--edge);
+  .flat-view .zoom-tools,
+  .flat-view + .hud :is(.tools, .run, .dock) {
+    right: calc(var(--rail) / 2);
+    translate: 50% 0;
   }
-  .flat-view + .hud .mode-banner {
-    left: var(--edge);
-    translate: none;
-    top: calc(var(--top) + 72px);
+  .flat-view .zoom-tools {
+    display: flex;
+    top: calc(var(--top) + 58px);
+    transform: none;
   }
-  .flat-view + .hud .route,
-  .flat-view + .hud .interact {
-    bottom: var(--bottom);
-    left: calc(var(--edge) + 104px);
-    translate: none;
-    max-width: calc(100% - 432px);
+  .flat-view + .hud .dock button {
+    min-width: 44px;
+    padding-inline: 2px;
   }
-  .flat-view:has(+ .hud :is(.route, .interact)) {
-    padding-bottom: 8px;
+  /* Let long directions take space above the stick without covering the map. */
+  .flat-view + .hud {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-block: var(--top) var(--bottom);
+    gap: 6px;
   }
-  .flat-view + .hud .task {
-    display: none;
+  .flat-view + .hud :is(.mode-banner, .route, .interact, .stick-zone) {
+    position: relative;
+    inset: auto;
+    left: calc(var(--rail) / 2);
+    translate: -50% 0;
+    max-width: calc(var(--rail) - 16px);
+    flex-shrink: 0;
+  }
+  .flat-view + .hud .stick-zone {
+    order: 1;
+    margin-top: auto;
+    width: calc(var(--rail) - 2 * var(--edge));
+    min-height: calc(2 * var(--radius));
+    height: 52%;
+    flex-shrink: 1;
+  }
+  .flat-view + .hud :is(.route, .interact) {
+    padding: 5px;
+    gap: 4px;
+  }
+  .flat-view + .hud .route {
+    flex-wrap: wrap;
+    text-align: center;
+  }
+  .flat-view + .hud .route div {
+    width: 100%;
   }
 }
 
-@media (max-width: 640px) and (min-height: 561px), (max-width: 560px) {
+@media (max-width: 640px) and (min-height: 561px), (max-width: 560px) and (orientation: portrait) {
   .compass {
-    top: calc(var(--top) + 61px);
-    left: max(77%, 50% + 90px);
-    width: min(290px, (100vw - 216px) / 0.52);
-    scale: 0.52;
+    top: calc(var(--top) + 68px);
+    left: calc(50% + var(--quest-width) / 2);
+    width: min(260px, (100% - var(--quest-width) - 2 * var(--edge) - 16px) / 0.65);
+    scale: 0.65;
   }
   .minimap {
     bottom: auto;
     left: auto;
     right: var(--edge);
-    top: calc(var(--top) + 126px);
-    height: 105px;
+    top: calc(var(--top) + 140px);
+    height: clamp(88px, 24vw, 112px);
   }
   .walking-ui .modes {
-    width: min(210px, 100vw - 2 * var(--edge) - 88px);
+    width: min(210px, 100% - 2 * var(--edge) - 112px);
     padding: 5px;
     left: auto;
     right: var(--edge);
@@ -1341,15 +1571,11 @@
     gap: 3px;
     min-height: 45px;
     border-radius: 14px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .walking-ui .modes svg {
     width: 19px;
     height: 19px;
-  }
-  .walking-ui .joystick {
-    width: 80px;
-    height: 80px;
   }
   .walking-ui .run {
     width: 50px;
@@ -1358,12 +1584,12 @@
   }
   .walking-ui .interact,
   .walking-ui .route {
-    bottom: calc(var(--bottom) + 134px);
-    min-height: 40px;
+    bottom: calc(var(--bottom) + 144px);
+    min-height: 44px;
     max-width: calc(100% - 2 * var(--edge));
   }
   .walking-ui .interact {
-    font-size: 12px;
+    font-size: 13px;
     padding-inline: 14px;
     gap: 12px;
   }
@@ -1371,24 +1597,208 @@
     width: 20px;
     height: 18px;
   }
+  .walking-ui .toast {
+    top: calc(var(--top) + 264px);
+  }
+  .atlas-ui .toast {
+    left: var(--edge);
+    translate: none;
+    max-width: calc(100% - 2 * var(--edge) - 64px);
+  }
+  .walking-ui .route:has(+ .interact),
+  .flat-view + .hud .route:has(+ .interact) {
+    bottom: calc(var(--bottom) + 214px);
+  }
+  .flat-view:has(+ .hud .route + .interact) {
+    padding-bottom: calc(var(--bottom) + 304px);
+  }
 }
 @media (max-width: 375px) and (max-height: 620px) {
   .minimap {
-    top: calc(var(--top) + 108px);
+    top: calc(var(--top) + 128px);
     height: 88px;
   }
 }
-@media (min-width: 561px) and (max-width: 688px) and (max-height: 560px) {
-  .hud .modes {
-    width: 208px;
+/* Split the camera stack across the edges when it would reach the route bar. */
+@media (orientation: portrait) and (max-height: 635px) {
+  .camera-tools {
+    left: var(--edge);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .camera-tools > div {
+    pointer-events: auto;
+  }
+  .hud .atlas-route {
+    bottom: calc(var(--bottom) + 68px);
+    padding: 5px;
+    gap: 4px;
+  }
+  .atlas-route > svg {
+    display: none;
+  }
+  .atlas-route > span {
+    margin: 0;
+    padding-left: var(--s1);
+  }
+  .flat-view + .hud .route,
+  .walking-ui .route {
+    padding: 5px;
+    gap: 4px;
+  }
+}
+/* Short phones can use the strips either side of the tall campus plan. */
+@media (orientation: portrait) and (max-height: 605px) {
+  .flat-view:has(+ .hud .route) {
+    padding-top: calc(var(--top) + 62px);
+    padding-bottom: calc(var(--bottom) + 218px);
+  }
+  .flat-view:has(+ .hud .route + .interact) {
+    padding-bottom: calc(var(--bottom) + 282px);
+  }
+  .flat-view:has(+ .hud .route) .plan-frame {
+    width: calc(100% - 144px);
+  }
+  .flat-view:has(+ .hud .route) .zoom-tools {
+    flex-direction: column;
+    right: 8px;
+  }
+  .flat-view + .hud:has(.route) .mode-banner {
+    width: 60px;
+    left: 6px;
+    padding: 8px 4px;
+    border-radius: var(--curve);
+  }
+}
+@media (orientation: portrait) and (max-height: 605px), (max-width: 315px) {
+  .flat-view + .hud .route > svg {
+    display: none;
+  }
+  .flat-view + .hud .route div {
+    padding-left: var(--s1);
+    margin-right: 0;
+  }
+}
+@media (orientation: portrait) and (max-height: 550px) {
+  .walking-ui .minimap {
+    top: calc(var(--top) + 116px);
+    height: 72px;
+  }
+  .walking-ui .route:has(+ .interact),
+  .flat-view + .hud .route:has(+ .interact) {
+    bottom: calc(var(--bottom) + 144px);
+  }
+  .hud .route + .interact,
+  .flat-view + .hud .route + .interact {
+    bottom: calc(var(--bottom) + 72px);
+    max-width: calc(100% - 2 * var(--edge) - 172px);
+    left: calc(50% + 22px);
+    padding: 4px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .flat-view:has(+ .hud .route + .interact) {
+    padding-bottom: calc(var(--bottom) + 218px);
+  }
+}
+@media (orientation: portrait) and (max-height: 450px) {
+  .hud,
+  .flat-view {
+    --edge: 8px;
+    --top: max(var(--edge), env(safe-area-inset-top));
+    --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  }
+  .camera-tools {
+    top: calc(var(--top) + 58px);
+  }
+  .walking-ui .minimap {
+    top: calc(var(--top) + 107px);
+    height: 64px;
+  }
+  .walking-ui .compass {
+    top: calc(var(--top) + 54px);
+  }
+  .flat-view:has(+ .hud .route) .zoom-tools {
+    display: grid;
+    grid-template-columns: repeat(2, var(--hit));
+  }
+  .flat-view:has(+ .hud .route) .plan-frame {
+    width: calc(100% - 208px);
+  }
+}
+@media (max-width: 315px) {
+  .walking-ui .tools {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+  }
+  .walking-ui .compass {
+    top: calc(var(--top) + 88px);
+  }
+  .walking-ui .minimap {
+    top: calc(var(--top) + 148px);
+    height: 78px;
+  }
+  .flat-view + .hud .stick-zone {
+    --radius: 36px;
+  }
+  .flat-view + .hud .mode-banner {
+    padding-inline: var(--s1);
+  }
+  .flat-view + .hud .dock button {
+    min-width: 48px;
+    padding-inline: 4px;
+  }
+}
+@media (orientation: landscape) and (max-width: 688px) and (max-height: 560px) {
+  .atlas-ui .modes {
+    width: clamp(148px, 100% - 270px, 208px);
   }
   .hud .modes button {
     flex-direction: column;
     gap: 0;
+    font-size: 11px;
   }
-  .walking-ui .interact,
+  .hud .atlas-route {
+    max-width: calc(100% - 2 * var(--edge) - 220px);
+  }
+}
+@media (orientation: landscape) and (max-width: 479px) {
+  .walking-ui .stick-zone {
+    --radius: 36px;
+    width: 28%;
+  }
   .walking-ui .route {
-    left: calc(50% - 56px);
-    max-width: calc(100vw - 360px);
+    gap: 4px;
+    padding: 4px;
+  }
+  .atlas-actions {
+    gap: 4px;
+  }
+  .atlas-actions button {
+    padding-inline: 6px;
+  }
+  .hud .atlas-route {
+    max-width: calc(100% - 2 * var(--edge) - clamp(158px, 100% - 260px, 218px));
+  }
+  .flat-view + .hud:has(.route + .interact) .mode-banner {
+    padding-inline: 4px;
+  }
+}
+@media (orientation: landscape) and (max-height: 310px) {
+  .hud .minimap,
+  .flat-view + .hud .route small {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .flat-view:has(+ .hud .route + .interact) {
+    padding-top: calc(var(--top) + 54px);
+  }
+  .flat-view + .hud:has(.route + .interact) .mode-banner {
+    position: absolute;
+    left: 50%;
+    top: var(--top);
   }
 }

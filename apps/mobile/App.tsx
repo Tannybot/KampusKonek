@@ -26,7 +26,15 @@ function Campus() {
   }, []);
   if (!base || error)
     return (
-      <Animated.View entering={FadeIn} className="flex-1 justify-center items-center p-8">
+      <Animated.ScrollView
+        entering={FadeIn}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 16,
+        }}
+      >
         <Image
           source={require("./assets/snsu-seal.png")}
           accessibilityLabel="SNSU seal"
@@ -39,7 +47,7 @@ function Campus() {
             : "Campus unavailable. Check your connection and try again."}
         </Text>
         {base && (
-          <View className="flex-row gap-2 mt-6">
+          <View className="flex-row flex-wrap justify-center gap-2 mt-6">
             {[false, true].map((mode) => (
               <Pressable
                 key={String(mode)}
@@ -61,7 +69,7 @@ function Campus() {
             ))}
           </View>
         )}
-      </Animated.View>
+      </Animated.ScrollView>
     );
   return (
     <WebView

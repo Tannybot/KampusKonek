@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   PlaceIcon,
@@ -63,33 +63,108 @@ function Compass({ yaw }: { yaw: number }) {
     </div>
   );
 }
-function Joystick() {
+function TouchControls() {
+  const zone = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const run = useRef<number | null>(null);
+  const [origin, setOrigin] = useState<React.CSSProperties>();
   const [move, setMove] = useState([0, 0]);
-  function track(e: React.PointerEvent<HTMLDivElement>) {
-    const b = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - b.left - b.width / 2,
-      z = e.clientY - b.top - b.height / 2;
-    const d = Math.max(34, Math.hypot(x, z));
-    input.stick = [x / d, z / d];
+  const panelOpen = useGame((g) => !!g.panel);
+
+  function releaseStick(e?: React.PointerEvent) {
+    if (!drag.current || (e && drag.current.id !== e.pointerId)) return;
+    drag.current = null;
+    input.stick = [0, 0];
+    setMove(input.stick);
+    setOrigin(undefined);
+  }
+  function releaseRun(e?: React.PointerEvent) {
+    if (e && run.current !== e.pointerId) return;
+    run.current = null;
+    input.run = false;
+  }
+  useEffect(() => {
+    // Start a floating stick only on open ground. Let markers, map pins and
+    // other controls receive touches even when they're inside the zone.
+    function float(e: PointerEvent) {
+      const pad = zone.current;
+      if (!pad || drag.current || e.pointerType !== "touch" || panelOpen) return;
+      if (!(e.target instanceof Element) || !e.target.matches(".world canvas, .flat-view")) return;
+      const { clientX: x, clientY: y } = e;
+      const bounds = pad.getBoundingClientRect();
+      if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
+      e.stopPropagation();
+      pad.setPointerCapture(e.pointerId);
+      drag.current = { id: e.pointerId, x, y };
+      const center = (n: number) => `clamp(var(--radius), ${n}px, 100% - var(--radius))`;
+      setOrigin({ left: center(x - bounds.left), top: center(y - bounds.top) });
+    }
+    function reset() {
+      releaseStick();
+      releaseRun();
+    }
+    if (panelOpen) reset();
+    window.addEventListener("pointerdown", float, true);
+    window.addEventListener("resize", reset);
+    window.addEventListener("blur", reset);
+    document.addEventListener("visibilitychange", reset);
+    return () => {
+      window.removeEventListener("pointerdown", float, true);
+      window.removeEventListener("resize", reset);
+      window.removeEventListener("blur", reset);
+      document.removeEventListener("visibilitychange", reset);
+    };
+  }, [panelOpen]);
+
+  function track(e: React.PointerEvent) {
+    const start = drag.current;
+    if (!start || start.id !== e.pointerId) return;
+    const x = e.clientX - start.x,
+      y = e.clientY - start.y;
+    const d = Math.max(34, Math.hypot(x, y));
+    input.stick = [x / d, y / d];
     setMove(input.stick);
   }
   return (
-    <div
-      className="joystick touch"
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        track(e);
-      }}
-      onPointerMove={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) track(e);
-      }}
-      onLostPointerCapture={() => {
-        input.stick = [0, 0];
-        setMove(input.stick);
-      }}
-    >
-      <span style={{ transform: `translate(${move[0] * 34}px,${move[1] * 34}px)` }} />
-    </div>
+    <>
+      <div
+        className="stick-zone touch"
+        ref={zone}
+        onPointerMove={track}
+        onPointerUp={releaseStick}
+        onPointerCancel={releaseStick}
+        onLostPointerCapture={releaseStick}
+      >
+        <div
+          className="joystick"
+          style={origin}
+          onPointerDown={(e) => {
+            if (drag.current || e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const b = e.currentTarget.getBoundingClientRect();
+            drag.current = { id: e.pointerId, x: b.left + b.width / 2, y: b.top + b.height / 2 };
+            track(e);
+          }}
+        >
+          <span style={{ transform: `translate(${move[0] * 50}%,${move[1] * 50}%)` }} />
+        </div>
+      </div>
+      <button
+        className="run touch"
+        aria-label="Hold to run"
+        onPointerDown={(e) => {
+          if (run.current !== null || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          run.current = e.pointerId;
+          input.run = true;
+        }}
+        onPointerUp={releaseRun}
+        onPointerCancel={releaseRun}
+        onLostPointerCapture={releaseRun}
+      >
+        <Footprints />
+      </button>
+    </>
   );
 }
 export default function Hud() {
@@ -117,6 +192,7 @@ export default function Hud() {
       : "Take stamp challenge";
   return (
     <div className={flat ? "hud" : "hud walking-ui"}>
+      <TouchControls />
       {!flat && <Modes />}
       <div className="identity glass">
         <img src="/snsu-seal.png" width="48" height="48" alt="SNSU seal" />
@@ -276,18 +352,6 @@ export default function Hud() {
           {toast}
         </div>
       )}
-      <Joystick />
-      <button
-        className="run touch"
-        aria-label="Hold to run"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          input.run = true;
-        }}
-        onLostPointerCapture={() => (input.run = false)}
-      >
-        <Footprints />
-      </button>
     </div>
   );
 }

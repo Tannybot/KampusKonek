@@ -1,6 +1,53 @@
 import { test, expect } from "@playwright/test";
 const roster = ["Shane", "Ronie", "Kenn", "Cloed", "Ace", "Mj Luis", "Alexander"];
 
+test("guide selection keeps full sprites, names and tour actions together on resize", async ({
+  page,
+}) => {
+  await page.route("**/campus-api/**", (route) => route.abort());
+  await page.goto("/?view=2d");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Enter campus").click();
+  await button("Settings").click();
+  await button("Meet the guides").click();
+  const cards = page.locator(".guide-roster button");
+  await expect(cards.locator("strong")).toHaveText(roster);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height, columns] of [
+    [1440, 900, 4],
+    [1024, 768, 4],
+    [768, 1024, 4],
+    [390, 844, 4],
+    [320, 568, 4],
+    [568, 320, 7],
+    [844, 390, 7],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(button("Start the guide tour")).toBeInViewport({ ratio: 1 });
+    const positions = await cards.evaluateAll((elements) =>
+      elements.map((el) => {
+        const img = el.querySelector("img")!;
+        const label = el.querySelector("strong")!;
+        const box = el.getBoundingClientRect();
+        return {
+          top: Math.round(box.top),
+          fit: getComputedStyle(img).objectFit,
+          below: label.getBoundingClientRect().top >= img.getBoundingClientRect().bottom - 0.5,
+          fits: el.scrollWidth <= el.clientWidth && box.left >= 0 && box.right <= innerWidth,
+        };
+      }),
+    );
+    expect(positions.filter((p) => p.top === positions[0].top)).toHaveLength(columns);
+    for (const position of positions)
+      expect(position).toMatchObject({ fit: "contain", below: true, fits: true });
+  }
+  await cards.last().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".greeting")).toContainText("Alexander");
+  await button("Back").click();
+  await expect(cards).toHaveCount(7);
+});
+
 test("offline 2D map, search and introductions show the same guide portraits", async ({ page }) => {
   await page.route("**/campus-api/**", (route) => route.abort());
   await page.goto("/?view=2d");
@@ -122,6 +169,9 @@ test("phone introductions, map focus and first meeting", async ({ browser }) => 
   await btn("Map").tap();
   await btn("Meet the guides").tap();
   await expect(page.locator(".meet-progress")).toContainText("1 / 7");
+  const ronie = page.locator(".guide-row").filter({ hasText: "Ronie" });
+  await expect(ronie.locator(".guide-check")).toBeVisible();
+  await expect(btn("Continue the guide tour")).toBeVisible();
   await ctx.close();
 });
 

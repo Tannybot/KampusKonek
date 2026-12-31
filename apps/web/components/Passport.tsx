@@ -1,6 +1,8 @@
 import { personalities } from "@/lib/character";
-import { useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import layout from "@world/layout.json";
+import { lengthOf, route } from "@world/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -8,16 +10,11 @@ import {
   BookOpen,
   Check,
   ChevronRight,
-  Compass,
   Footprints,
-  HandCoins,
   MapPin,
-  MapPinned,
-  Monitor,
   Pencil,
-  School,
+  PlaceIcon,
   Stamp,
-  UsersRound,
   X,
 } from "@/components/Icons";
 import {
@@ -30,34 +27,27 @@ import {
   navigate,
   save,
   trackMission,
+  travelTime,
   useGame,
 } from "@/lib/game";
-import { challengeFor, collection, stampKey, type Mission } from "@/lib/passport";
+import { collection, stampKey } from "@/lib/passport";
 import { Portrait } from "./Portrait";
+import { PassportStamp } from "./PassportStamp";
+import { StampChallenge } from "./StampChallenge";
 
-const artwork = new Map([
-  ["freshman", School],
-  ["services", HandCoins],
-  ["studies", Monitor],
-  ["north", Compass],
-  ["meet", UsersRound],
+const hosts = new Map([
+  ["freshman", "ronie"],
+  ["services", "alexander"],
+  ["studies", "bob"],
+  ["north", "kenn"],
+  ["meet", "mj-luis"],
 ]);
-const art = (m: Mission) => artwork.get(m.id) ?? MapPinned;
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   year: "numeric",
 });
 type Page = ReturnType<typeof collection>["pages"][number];
-
-function InkStamp({ mission, earned }: { mission: Mission; earned: boolean }) {
-  const Icon = art(mission);
-  return (
-    <span className="ink-stamp" aria-hidden="true" data-earned={earned}>
-      <Icon />
-    </span>
-  );
-}
 
 function Holder() {
   const character = useGame((g) => g.character);
@@ -122,8 +112,8 @@ function MissionIndex({
     <section className="passport-index">
       <Holder />
       <div className="passport-label">Choose a mission</div>
-      {pages.map(({ mission: m, count, date, next }) => {
-        const Icon = art(m);
+      {pages.map((page) => {
+        const { mission: m, count, date, next } = page;
         return (
           <button
             className={"passport-row" + (m.id === current ? " chosen" : "")}
@@ -131,9 +121,7 @@ function MissionIndex({
             key={m.id}
             onClick={() => select(m.id)}
           >
-            <span className="passport-icon">
-              <Icon />
-            </span>
+            <PassportStamp mission={m} status={page} miniature />
             <span>
               <b>{m.name}</b>
               <small>
@@ -149,7 +137,7 @@ function MissionIndex({
         );
       })}
       <div className="passport-note">
-        Visit each stop, then answer a question to collect your stamp.
+        Each stop adds ink and a field note. Use your notes to solve the stamp challenge.
       </div>
     </section>
   );
@@ -164,23 +152,26 @@ function StampBook({ pages, select }: { pages: Page[]; select: (id: string) => v
         {pages.every((p) => p.date) ? "Passport complete" : "Stamp collection"}
       </div>
       <div className="passport-grid">
-        {pages.map(({ mission: m, date, next, count }) => (
-          <button
-            key={m.id}
-            className={"stamp-slot" + (date ? " collected" : "")}
-            onClick={() => select(m.id)}
-          >
-            <InkStamp mission={m} earned={!!date} />
-            <b>{m.badge}</b>
-            <small>
-              {date
-                ? dateFormat.format(date)
-                : next
-                  ? count + " / " + m.steps.length + " stops"
-                  : "Take challenge"}
-            </small>
-          </button>
-        ))}
+        {pages.map((page) => {
+          const { mission: m, date, next, count } = page;
+          return (
+            <button
+              key={m.id}
+              className={"stamp-slot" + (date ? " collected" : "")}
+              onClick={() => select(m.id)}
+            >
+              <PassportStamp mission={m} status={page} />
+              <b>{m.badge}</b>
+              <small>
+                {date
+                  ? dateFormat.format(date)
+                  : next
+                    ? count + " / " + m.steps.length + " stops"
+                    : "Take challenge"}
+              </small>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -191,18 +182,41 @@ function Checkpoints({ page, start }: { page: Page; start: boolean }) {
   const { mission, count, next } = page;
   const place = content.places.find((p) => p.id === next);
   const here = next && inRange(position, next);
+  const path = useMemo(
+    () => (next && !here ? route(layout, position, next) : []),
+    [here, next, position],
+  );
+  const list = useRef<HTMLDivElement>(null);
+  // Returning to a long route should show the next stop and its preceding note.
+  useLayoutEffect(() => {
+    const el = list.current;
+    const upcoming = el?.querySelector<HTMLElement>(".upcoming");
+    if (!el || !upcoming) return;
+    const resize = new ResizeObserver(() => {
+      const previous = upcoming.previousElementSibling as HTMLElement | null;
+      const end = upcoming.offsetTop + upcoming.offsetHeight;
+      const start = previous && end - previous.offsetTop <= el.clientHeight ? previous : upcoming;
+      el.scrollTop = end <= el.clientHeight ? 0 : start.offsetTop;
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, [next]);
   return (
     <>
       <div className="passport-counter">
+        <span>{start ? `${count} of ${mission.steps.length} stops visited` : "Field notes"}</span>
         <span>
-          {count} of {mission.steps.length} stops visited
+          {start
+            ? Math.round((count / mission.steps.length) * 100) + "%"
+            : count + " stops visited"}
         </span>
-        <span>{Math.round((count / mission.steps.length) * 100)}%</span>
       </div>
-      <div className="passport-progress">
-        <i style={{ width: (count / mission.steps.length) * 100 + "%" }} />
+      <div className="passport-progress" aria-hidden="true">
+        {mission.steps.map((id) => (
+          <i key={id} data-filled={visited.includes(id)} />
+        ))}
       </div>
-      <div className="checkpoint-list">
+      <div className="checkpoint-list" ref={list}>
         {mission.steps.map((id, i) => {
           const p = content.places.find((p) => p.id === id)!;
           const done = visited.includes(id);
@@ -216,12 +230,24 @@ function Checkpoints({ page, start }: { page: Page; start: boolean }) {
               }}
             >
               <span className="checkpoint-index">
-                {done ? <Check aria-label="Visited" /> : i + 1}
+                {done ? (
+                  <>
+                    <Check size={20} />
+                    <span className="sr-only">Visited</span>
+                  </>
+                ) : (
+                  i + 1
+                )}
               </span>
-              {isGuide(id) && <Portrait id={id} />}
-              <span>{p.name}</span>
+              {isGuide(id) ? <Portrait id={id} /> : <PlaceIcon id={id} />}
+              <span className="checkpoint-place">
+                {p.name}
+                {done && (
+                  <small className="field-note">{isGuide(id) ? p.category : p.description}</small>
+                )}
+              </span>
               {id === next && <small>Next</small>}
-              <ChevronRight />
+              <ChevronRight size={18} />
             </button>
           );
         })}
@@ -237,6 +263,7 @@ function Checkpoints({ page, start }: { page: Page; start: boolean }) {
           {here ? <MapPin /> : <Footprints />}
           <span>
             {here ? "Check in" : count ? "Continue mission" : "Start mission"} · {place.name}
+            {path.length > 0 && <small>Auto walk · {travelTime(lengthOf(path))}</small>}
           </span>
           <ArrowRight />
         </button>
@@ -259,8 +286,7 @@ function MissionPage({
   nextMission?: () => void;
 }) {
   const { mission: m, date, next } = page;
-  const { content } = useGame();
-  const quiz = challengeFor(m, content);
+  const host = hosts.get(m.id);
   const [tried, setTried] = useState<string[]>([]);
   const [review, setReview] = useState(false);
   const [fresh, setFresh] = useState(false);
@@ -269,24 +295,25 @@ function MissionPage({
       <button className="passport-back" onClick={back}>
         <ArrowLeft /> All missions
       </button>
-      <div className="mission-heading">
+      <div className="mission-heading" data-route={!!next}>
         <div>
           <div className="passport-label">Mission {String(number).padStart(2, "0")}</div>
           <h3>{m.name}</h3>
           <small>
-            <BadgeCheck />
+            <BadgeCheck size={18} />
             {!next ? "Earned · " : ""}
             {m.badge}
           </small>
         </div>
-        {!!next && <InkStamp mission={m} earned={false} />}
+        {!!next && <PassportStamp mission={m} status={page} />}
+        {host && <Portrait id={host} />}
       </div>
       {next || review ? (
         <Checkpoints page={page} start={!!next} />
       ) : date ? (
         <div className="passport-award" role="status">
           <div className={fresh ? "new-stamp" : ""}>
-            <InkStamp mission={m} earned />
+            <PassportStamp mission={m} status={page} />
           </div>
           <strong>{fresh ? "Stamp collected!" : m.badge}</strong>
           <small>{dateFormat.format(date)} · SNSU Main Campus</small>
@@ -300,35 +327,14 @@ function MissionPage({
           )}
         </div>
       ) : (
-        <div className="passport-quiz">
-          <div className="passport-label">
-            <Stamp /> Stamp challenge
-          </div>
-          <strong>{quiz.prompt}</strong>
-          {quiz.choices.map((id, i) => {
-            const wrong = tried.includes(id);
-            return (
-              <button
-                key={id}
-                className="passport-answer"
-                disabled={wrong}
-                onClick={() => {
-                  if (answerChallenge(m.id, id)) setFresh(true);
-                  else setTried([...tried, id]);
-                }}
-              >
-                <span>{String.fromCharCode(65 + i)}</span>
-                {content.places.find((p) => p.id === id)?.name}
-                {wrong ? <X /> : <ChevronRight />}
-              </button>
-            );
-          })}
-          <div className="passport-note" role="status">
-            {tried.length
-              ? "Try again. " + quiz.hint
-              : "Choose the right answer to stamp your passport."}
-          </div>
-        </div>
+        <StampChallenge
+          mission={m}
+          tried={tried}
+          answer={(id) => {
+            if (answerChallenge(m.id, id)) setFresh(true);
+            else setTried([...tried, id]);
+          }}
+        />
       )}
       {!next && (
         <button className="passport-review" onClick={() => setReview(!review)}>
