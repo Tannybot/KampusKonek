@@ -4,9 +4,9 @@
 }
 .panel .passport-header {
   gap: var(--s2);
-  background: linear-gradient(115deg, #103e34, #005c45);
+  background: var(--evergreen);
   color: white;
-  border-bottom: 3px solid #ffd34f;
+  border-bottom: 3px solid var(--gold);
 }
 .passport-header small {
   color: #ffdf80;
@@ -33,7 +33,7 @@
 }
 .passport-header nav b {
   color: #143e34;
-  background: #ffd34f;
+  background: var(--gold);
   padding: 1px 7px;
   border-radius: 20px;
 }
@@ -46,7 +46,7 @@
   background: #ffffff38;
 }
 .passport-header button:focus-visible {
-  outline-color: #ffd34f;
+  outline-color: var(--gold);
 }
 .passport-paper {
   display: grid;
@@ -160,12 +160,14 @@
   margin-top: var(--s1);
 }
 .passport-warning {
+  background: #ffedca;
+  color: var(--warning);
   padding: var(--s2) var(--s3);
 }
 .mission-page,
 .passport-album {
   padding: var(--s3);
-  animation: reveal 0.18s ease-out;
+  animation: rise var(--normal) var(--out);
 }
 .mission-page {
   display: flex;
@@ -190,7 +192,7 @@
   overflow: hidden;
   background:
     linear-gradient(95deg, #e2f4ee 2%, #e2f4eeef 41%, #e2f4ee05 89%),
-    url("/campus-sky.svg") center 68% / cover;
+    url("/courtyard.webp") center 60% / cover;
   padding: var(--s2);
   min-height: 112px;
   border-radius: var(--curve);
@@ -226,7 +228,7 @@
   font-weight: 700;
 }
 .ink-stamp {
-  --ink: #00644c;
+  --ink: var(--map);
   display: grid;
   place-items: center;
   flex: none;
@@ -238,16 +240,16 @@
   transform: rotate(-11deg);
 }
 .ink-stamp[data-mission="services"] {
-  --ink: #a55313;
+  --ink: var(--walk);
 }
 .ink-stamp[data-mission="studies"] {
-  --ink: #2460a3;
+  --ink: var(--aerial);
 }
 .ink-stamp[data-mission="north"] {
-  --ink: #714996;
+  --ink: var(--info);
 }
 .ink-stamp[data-mission="meet"] {
-  --ink: #ad3a59;
+  --ink: var(--guides);
 }
 .ink-stamp .stamp-edge {
   position: absolute;
@@ -298,7 +300,9 @@
   flex: 1;
 }
 .passport-progress i[data-filled="true"] {
-  background: var(--accent);
+  transform-origin: left;
+  animation: fill-meter var(--slow) var(--out);
+  background: var(--jade);
 }
 .checkpoint-list {
   position: relative;
@@ -374,7 +378,7 @@
 }
 .upcoming .checkpoint-index,
 .checkpoint > small {
-  background: #ffda64;
+  background: var(--gold);
   border: none;
   color: #443408;
   font-weight: 800;
@@ -399,6 +403,11 @@
   margin-top: auto;
   font-weight: 800;
 }
+.passport-cta > svg:last-child, .stamp-slot .ink-stamp {
+  transition: translate var(--slow) var(--spring);
+}
+.passport-cta:hover > svg:last-child { translate: 3px 0; }
+.stamp-slot:hover .ink-stamp { translate: 0 -4px; }
 .passport-cta span {
   flex: 1;
   overflow-wrap: anywhere;
@@ -452,11 +461,20 @@
   height: 60px;
   background: var(--selected);
 }
+.passport-answer:disabled {
+  animation: miss var(--normal) ease-out;
+  background: #ffefeb;
+  border-color: #e7b9ad;
+}
+@keyframes miss {
+  25% { translate: -3px 0; }
+  65% { translate: 3px 0; }
+}
 .passport-answer .wrong-mark {
   position: absolute;
   right: 3px;
   top: 3px;
-  color: #a43e27;
+  color: var(--error);
 }
 .passport-answer[data-target="true"],
 .passport-answer:enabled:hover,
@@ -491,7 +509,7 @@
   padding: 11px;
   border-radius: 50%;
   color: #103e34;
-  background: #ffda64;
+  background: var(--gold);
   border: 2px solid #103e34;
   box-shadow: 0 3px #103e34;
   pointer-events: none;
@@ -530,6 +548,20 @@
 .checkin-strip .ink-stamp {
   animation: stamp-press 0.46s ease-out;
 }
+.new-stamp { position: relative; }
+.new-stamp::after, .new-stamp::before {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  right: -16px;
+  top: 15%;
+  background: var(--sun);
+  clip-path: polygon(50% 0, 65% 36%, 100% 50%, 65% 64%, 50% 100%, 35% 64%, 0 50%, 35% 36%);
+  animation: twinkle .66s .18s both;
+  pointer-events: none;
+}
+.new-stamp::before { left: -14px; top: 64%; animation-delay: .3s; }
 @keyframes stamp-press {
   from {
     opacity: 0;

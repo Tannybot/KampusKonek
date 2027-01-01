@@ -1,10 +1,11 @@
 import layout from "@world/layout.json";
-import { clear, distance, inside, onSite, route, type Point } from "@world/navigation";
+import { clear, distance, inside, onSite, slidePastGuides, type Point } from "@world/navigation";
 import {
   at,
+  campusRoute,
   change,
   clearInput,
-  closest,
+  interact,
   details,
   input,
   inRange,
@@ -16,7 +17,14 @@ import {
 } from "./game";
 import { obstacles } from "../scene/obstacles";
 
-export const actor = { x: layout.spawn[0], z: layout.spawn[1], angle: 0, turn: 0, speed: 0 };
+export const actor = {
+  x: layout.spawn[0],
+  z: layout.spawn[1],
+  angle: 0,
+  turn: 0,
+  speed: 0,
+  travel: 0,
+};
 type Physics = { move: (p: Point, dx: number, dz: number) => Point; dispose: () => void };
 async function physics(): Promise<Physics> {
   const R = (await import("@dimforge/rapier2d-compat")).default;
@@ -47,10 +55,10 @@ const keymap = {
   "?": "help",
 } as const;
 // Rescale each stick beyond its resting dead zone, retaining analog walk speeds.
-function stick(x = 0, y = 0) {
+export function stick(x = 0, y = 0, deadZone = 0.16) {
   const size = Math.hypot(x, y);
-  if (size <= 0.16) return [0, 0];
-  const scale = Math.min(1, (size - 0.16) / 0.84) / size;
+  if (size <= deadZone) return [0, 0];
+  const scale = Math.min(1, (size - deadZone) / (1 - deadZone)) / size;
   return [x * scale, y * scale];
 }
 function gamepad() {
@@ -77,7 +85,7 @@ export function controls(flat: boolean) {
     vx = 0,
     vz = 0,
     cruise = 0,
-    pressed = false;
+    pressed = !!gamepad()?.buttons[0]?.pressed;
   if (!flat && read().view === "walk")
     physics()
       .then((w) => {
@@ -93,20 +101,28 @@ export function controls(flat: boolean) {
       e.metaKey ||
       e.ctrlKey ||
       e.altKey ||
+      e.isComposing ||
+      e.repeat ||
       read().panel ||
       e
         .composedPath()
-        .some((node) => node instanceof Element && node.getAttribute("role") === "dialog")
+        .some(
+          (node) =>
+            node instanceof Element &&
+            node.matches(
+              'input, textarea, select, [contenteditable=true], [role="dialog"]:not([inert])',
+            ),
+        )
     )
       return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (k === "Escape" && read().walking && !e.repeat) {
+    if (k === "Escape" && read().walking) {
       e.preventDefault();
       if (read().destination) change({ walking: false });
       else stop();
       return;
     }
-    if (k in keymap && !e.repeat) {
+    if (Object.hasOwn(keymap, k)) {
       e.preventDefault();
       open(keymap[k as keyof typeof keymap]);
       return;
@@ -115,9 +131,8 @@ export function controls(flat: boolean) {
       if (k === "r") change({ cameraRequest: { command: "fit" } });
       return;
     }
-    if (k === "e" && !e.repeat) {
-      const id = closest(read().position);
-      if (id) details(id);
+    if (k === "e") {
+      interact();
       return;
     }
     if (k === "r") {
@@ -125,7 +140,11 @@ export function controls(flat: boolean) {
       resetCamera();
     }
     if (["ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown"].includes(k)) e.preventDefault();
-    input.keys.add(k);
+    // A press and release can both arrive between two rendered frames.
+    if (read().ready) {
+      input.keys.add(k);
+      input.taps.add(k);
+    }
   };
   const up = (e: KeyboardEvent) =>
     input.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
@@ -139,10 +158,11 @@ export function controls(flat: boolean) {
   window.addEventListener("keydown", down);
   window.addEventListener("keyup", up);
   window.addEventListener("blur", blur);
+  document.addEventListener("visibilitychange", blur);
   let previous: Point = read().position;
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
-    const dt = Math.min(0.08, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.08, (now - last) / 1000));
     last = now;
     if (input.reset !== reset) {
       reset = input.reset;
@@ -152,24 +172,23 @@ export function controls(flat: boolean) {
       rest();
     }
     const g = read();
-    if (g.panel || document.hidden || !g.ready || (!g.flat && g.view !== "walk")) {
-      rest();
-      return;
-    }
     const pad = gamepad();
     const action = !!pad?.buttons[0]?.pressed;
-    if (action && !pressed) {
-      pressed = true;
-      const id = closest(g.position);
-      if (id) {
-        details(id);
-        return;
-      }
-    }
+    const justPressed = action && !pressed;
     pressed = action;
+    if (g.panel || document.hidden || !g.ready || (!g.flat && g.view !== "walk")) {
+      rest();
+      if (g.panel === "place" && isGuide(g.selected) && inRange(g.position, g.selected)) {
+        const [x, z] = at(g.selected);
+        actor.turn = shortest(Math.atan2(actor.x - x, actor.z - z) - actor.angle);
+        actor.angle += actor.turn * blend(9, dt);
+      }
+      return;
+    }
+    if (justPressed && interact()) return;
     const [jX, jY] = stick(pad?.axes[0], pad?.axes[1]);
     const [pan, tilt] = stick(pad?.axes[2], pad?.axes[3]);
-    const held = (k: string) => Number(input.keys.has(k));
+    const held = (k: string) => Number(input.keys.has(k) || input.taps.has(k));
     const look = pan + held("l") - held("j");
     if (!flat && (look || tilt)) {
       if (read().arrival) change({ arrival: false });
@@ -183,6 +202,7 @@ export function controls(flat: boolean) {
       held("w") - held("s") + held("ArrowUp") - held("ArrowDown") - input.stick[1] - jY;
     const magnitude = Math.hypot(strafe, forward);
     const run = input.run || held("Shift") || pad?.buttons[7]?.pressed;
+    input.taps.clear();
     const p = [actor.x, actor.z];
     const auto = g.walking && magnitude < 0.04;
     if (g.walking && !auto) {
@@ -198,7 +218,7 @@ export function controls(flat: boolean) {
       if (!g.path[next]) {
         stop();
         change({ position: p });
-        cruise = 0;
+        rest();
         return;
       }
       if (next > 1) change({ path: [p, ...g.path.slice(next)] });
@@ -219,9 +239,12 @@ export function controls(flat: boolean) {
     } else {
       cruise = 0;
       const speed = magnitude < 0.04 ? 0 : (run ? 5.9 : 3.15) / Math.max(1, magnitude);
-      const accel = blend(speed ? 11 : 17, dt);
-      vx += ((Math.cos(yaw) * strafe + Math.sin(yaw) * forward) * speed - vx) * accel;
-      vz += ((Math.sin(yaw) * strafe - Math.cos(yaw) * forward) * speed - vz) * accel;
+      const aimX = Math.cos(yaw) * strafe + Math.sin(yaw) * forward;
+      const aimZ = Math.sin(yaw) * strafe - Math.cos(yaw) * forward;
+      const reversing = vx * aimX + vz * aimZ < 0;
+      const accel = blend(!speed || reversing ? 23 : 15, dt);
+      vx += (aimX * speed - vx) * accel;
+      vz += (aimZ * speed - vz) * accel;
       if (Math.hypot(vx, vz) < 0.021) vx = vz = 0;
       dx = vx * dt;
       dz = vz * dt;
@@ -238,6 +261,7 @@ export function controls(flat: boolean) {
           if (clear(dest, q, obstacles, 0.29, true)) dest = q;
         }
       }
+      if (!auto) dest = slidePastGuides(p, dest, layout.guides);
       const [left, top, right, bottom] = layout.bounds;
       const nextX = Math.max(left + 0.4, Math.min(right - 0.4, dest[0]));
       const nextZ = Math.max(top + 0.4, Math.min(bottom - 0.4, dest[1]));
@@ -256,13 +280,17 @@ export function controls(flat: boolean) {
         actor.x = nextX;
     }
     const pos = [actor.x, actor.z];
-    const speed = distance(pos, p) / Math.max(dt, 0.001);
-    actor.speed += (speed - actor.speed) * blend(20, dt);
-    if (actor.speed < 0.01) actor.speed = 0;
+    const moved = distance(pos, p);
+    const speed = moved / Math.max(dt, 0.001);
+    actor.travel += moved;
+    actor.speed = speed < 0.01 ? 0 : speed;
     actor.turn =
       speed > 0.08 ? shortest(Math.atan2(p[0] - actor.x, p[1] - actor.z) - actor.angle) : 0;
-    actor.angle += actor.turn * blend(12, dt);
-    if ((now - published > 48 || !speed) && (distance(g.position, pos) > 0.002 || g.yaw !== yaw)) {
+    actor.angle += actor.turn * blend(16, dt);
+    if (
+      (now - published > 32 || !speed || g.arrival) &&
+      (distance(g.position, pos) > 0.002 || g.yaw !== yaw)
+    ) {
       published = now;
       change({ position: pos, yaw, arrival: false });
       if (
@@ -278,7 +306,7 @@ export function controls(flat: boolean) {
         (distance(previous, pos) > 0.36 || !clear(pos, g.path[1] ?? pos, obstacles, 0.25))
       ) {
         previous = pos;
-        change({ path: route(layout, pos, g.destination) });
+        change({ path: campusRoute(pos, g.destination) });
       }
     }
   }
@@ -291,5 +319,6 @@ export function controls(flat: boolean) {
     window.removeEventListener("keydown", down);
     window.removeEventListener("keyup", up);
     window.removeEventListener("blur", blur);
+    document.removeEventListener("visibilitychange", blur);
   };
 }

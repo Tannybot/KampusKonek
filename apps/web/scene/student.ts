@@ -8,16 +8,22 @@ import {
   hairColors,
   skinColors,
   proportions,
+  studentFile,
   uniform,
   type Character,
 } from "@/lib/character";
+import { studentMotion } from "./studentMotion";
 import { looks } from "@/lib/guides";
 
-const file = (student: number) => (student ? "/students/female.glb" : "/students/male.glb");
 const wardrobe = "/students/wardrobe.glb";
 
+export function preloadGuides() {
+  useLoader.preload(GLTFLoader, studentFile(0));
+  useLoader.preload(GLTFLoader, wardrobe);
+}
+
 export function useStudent(look: Character) {
-  const url = file(look.student);
+  const url = studentFile(look.student);
   const standard =
     look.outfit === uniform && !look.accessory && look.cut === (look.student ? 3 : 0);
   const base = useLoader(GLTFLoader, url);
@@ -27,7 +33,7 @@ export function useStudent(look: Character) {
 }
 
 export function useGuides(ids: string[]) {
-  const base = useLoader(GLTFLoader, file(0));
+  const base = useLoader(GLTFLoader, studentFile(0));
   const library = useLoader(GLTFLoader, wardrobe);
   return useMemo(
     () => ids.map((id) => dress(base, library, looks[id].character, id)),
@@ -49,7 +55,6 @@ function dress(base: GLTF, library: GLTF, look: Character, who = "player") {
   body.rotation.y = Math.PI;
   rig.add(body);
   const skeleton = (body.getObjectByName("Skin") as T.SkinnedMesh).skeleton;
-  const eyes = body.getObjectByName("Eyes")!;
   const hair = "Hair_" + cut;
   const pieces = new Set<string>([hair]);
   if (!official) {
@@ -59,6 +64,7 @@ function dress(base: GLTF, library: GLTF, look: Character, who = "player") {
     }
     if (!outfit) pieces.add("Cloth_Sleeves");
   }
+  if (accessory === 2) pieces.add("Leather_Phones");
   if (accessory) pieces.add(["", "Leather_Glasses", "Dye_Phones", "Dye_Cap"][accessory]);
 
   for (const mesh of [...body.children]) {
@@ -93,6 +99,7 @@ function dress(base: GLTF, library: GLTF, look: Character, who = "player") {
     mesh.bind(skeleton, mesh.bindMatrix);
     mesh.castShadow = mesh.receiveShadow = true;
     const material = mesh.material as T.MeshStandardMaterial;
+    if (material.alphaTest > 0) material.alphaToCoverage = true;
     const tint = tinted[material.name];
     if (tint) {
       if (!owned.has(material.name)) {
@@ -104,56 +111,7 @@ function dress(base: GLTF, library: GLTF, look: Character, who = "player") {
     }
   }
 
-  const mixer = new T.AnimationMixer(body);
-  const action = (name: string) => {
-    const clip = T.AnimationClip.findByName(base.animations, name);
-    if (!clip) throw new Error("Missing student animation " + name);
-    const track = mixer.clipAction(clip).play();
-    track.paused = true;
-    return (progress: number, weight: number) => {
-      track.time = progress * clip.duration;
-      track.setEffectiveWeight(weight);
-    };
-  };
-  const idle = action("Idle"),
-    walk = action("Walk"),
-    run = action("Run"),
-    left = action("TurnLeft"),
-    right = action("TurnRight"),
-    interact = action("Interact");
-  let phase = 0,
-    weight = 0,
-    sprint = 0,
-    lean = 0,
-    elapsed = 2,
-    greeting = false;
-  // Sample clips on a shared phase. The stride matches the ankle displacement
-  // during ground contact and scales with the height of the rig.
-  const energy = [1, 1.12, 1.04, 1.2, 0.87, 0.75][personality];
-  function animate(t: number, dt: number, speed: number, turn = 0, greet = false) {
-    const { damp, smoothstep, clamp } = T.MathUtils;
-    weight = damp(weight, smoothstep(speed, 0, 1.25), 13, dt);
-    sprint = damp(sprint, smoothstep(speed, 3.25, 5.8), 9, dt);
-    lean = damp(lean, clamp(turn, -1, 1), 9, dt);
-    const stride = (1.55 + sprint * 1.16) * height * scale;
-    phase = (phase + dt * Math.min(2.25, speed / stride)) % 1;
-    const time = t * energy + personality * 0.67;
-    if ((greet && !greeting) || (personality === 1 && elapsed > 7 && weight < 0.05)) elapsed = 0;
-    greeting = greet;
-    elapsed += dt;
-    const progress = Math.min(1, elapsed / 1.84);
-    const gesture = Math.min(1, Math.sin(Math.PI * progress) * 3) * (1 - weight);
-    const turning = Math.abs(lean) * 0.32 * (1 - gesture);
-    const rest = 1 - turning - gesture;
-    idle((time / 3.7) % 1, rest * (1 - weight));
-    walk(phase, rest * weight * (1 - sprint));
-    run(phase, rest * weight * sprint);
-    left(0.5, lean > 0 ? turning : 0);
-    right(0.5, lean < 0 ? turning : 0);
-    interact(progress, gesture);
-    mixer.update(0);
-    eyes.scale.y = 0.08 + 0.92 * smoothstep(Math.abs(Math.sin(time * 0.86 + 1)), 0.01, 0.073);
-  }
+  const animate = studentMotion(body, base.animations, height * scale, personality);
   function dispose() {
     skeleton.dispose();
     owned.forEach((material) => material.dispose());

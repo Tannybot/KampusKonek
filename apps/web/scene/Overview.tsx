@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
+import { useReducedMotion } from "motion/react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import layout from "@world/layout.json";
@@ -151,6 +152,7 @@ type Rig = {
 };
 const pos = new T.Vector3();
 function Scene({ rig, low }: { rig: Rig; low: boolean }) {
+  const reduced = useReducedMotion();
   const view = useGame((g) => g.view),
     labels = useGame((g) => g.labels),
     request = useGame((g) => g.cameraRequest);
@@ -265,7 +267,7 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
       goal = rig.goal;
     let again = false;
     for (const k of Object.keys(p) as (keyof Pose)[]) {
-      if (Math.abs(p[k] - goal[k]) < 0.0003) p[k] = goal[k];
+      if (reduced || Math.abs(p[k] - goal[k]) < 0.0003) p[k] = goal[k];
       else {
         p[k] = T.MathUtils.damp(p[k], goal[k], rig.moving ? 33 : 12, clamp(dt, 0.012, 0.08));
         again = true;

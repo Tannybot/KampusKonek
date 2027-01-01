@@ -40,58 +40,6 @@ def arm_weights(side):
     return arm
 
 
-def arms(m, female):
-    for s, side in SIDES:
-        rows = [
-            (0.762, 0.232, 0.033, 0.011, 0.026),
-            (0.777, 0.236, 0.032, 0.019, 0.036),
-            (0.814, 0.239, 0.029, 0.024, 0.041),
-            (0.852, 0.238, 0.024, 0.022, 0.029),
-            (0.9, 0.235, 0.019, 0.026, 0.033),
-            (0.97, 0.231, 0.011, 0.032, 0.04),
-            (1.034, 0.227, 0.003, 0.04, 0.046),
-            (1.08, 0.223, -0.001, 0.039, 0.042),
-            (1.106, 0.222, -0.006, 0.036, 0.041),
-            (1.129, 0.222, -0.003, 0.037, 0.041),
-            (1.185, 0.218, 0, 0.043, 0.048),
-            (1.21, 0.216, 0.002, 0.043, 0.048),
-            (1.22, 0.215, 0.002, 0.041, 0.046),
-        ]
-        m.loft(
-            "Skin",
-            [(y, s * x, z, w * (0.92 if female else 1), d) for y, x, z, w, d in rows],
-            arm_weights(side),
-            n=16,
-        )
-        for j, length in enumerate([0.07, 0.078, 0.071, 0.053]):
-            z = 0.058 - 0.016 * j
-            m.sweep(
-                "Skin",
-                [
-                    (s * 0.236, 0.79, z),
-                    (s * 0.231, 0.768, z),
-                    (s * 0.22, 0.777 - length * 0.64, z + 0.002),
-                    (s * 0.208, 0.777 - length, z + 0.006),
-                ],
-                [0.0105, 0.009, 0.008, 0.0035],
-                "Hand" + side,
-                n=7,
-                steps=7,
-            )
-        m.sweep(
-            "Skin",
-            [
-                (s * 0.229, 0.83, 0.052),
-                (s * 0.218, 0.807, 0.068),
-                (s * 0.207, 0.78, 0.073),
-                (s * 0.201, 0.77, 0.071),
-            ],
-            [0.014, 0.014, 0.01, 0.004],
-            "Hand" + side,
-            n=8,
-        )
-
-
 def top(m, female, part="Cloth", casual=None):
     blouse = female and casual is None
     base = 1.018 if blouse else 0.865
@@ -132,7 +80,7 @@ def top(m, female, part="Cloth", casual=None):
         xyz[..., 2] += fold(x, y) * np.cos(a)
         xyz[..., 1] += (
             0.01 * np.sin(3 * a) ** 2 * smooth(y, 0.956, 0.86)
-            - 0.066 * smooth(y, 1.4, 1.465) * np.maximum(0, np.cos(a)) ** 9
+            - 0.074 * smooth(y, 1.4, 1.465) * np.maximum(0, np.cos(a)) ** 9
         )
         return xyz
 
@@ -141,8 +89,8 @@ def top(m, female, part="Cloth", casual=None):
         underarm = smooth(abs(x), 0.116, 0.179) * np.exp(-(((y - 1.264) / 0.093) ** 2))
         under_collar = smooth(z, 0.025, 0.078) * np.exp(-(((y - 1.39) / 0.026) ** 2))
         hem = smooth(y, base + 0.018, base)
-        shade = 0.12 * underarm + 0.11 * under_collar + 0.04 * hem
-        return np.array([249, 251, 255]) - shade[..., None] * [255, 215, 150]
+        shade = 0.19 * underarm + 0.18 * under_collar + 0.065 * hem
+        return np.array([245, 249, 255]) - shade[..., None] * [255, 215, 150]
 
     # Avoid nearly coincident rings which would leave visible shading seams.
     stations = np.array(rows)[:, 0]
@@ -165,10 +113,10 @@ def top(m, female, part="Cloth", casual=None):
             (1.201, s * 0.219, 0, 0.063, 0.071),
             (1.22, s * 0.217, 0, 0.062, 0.071),
             (1.224, s * 0.217, 0, 0.061, 0.07),
-            (1.28, s * 0.209, 0, 0.064, 0.077),
-            (1.35, s * 0.198, 0, 0.071, 0.088),
-            (1.39, s * 0.184, 0, 0.073, 0.084),
-            (1.418, s * 0.17, 0, 0.065, 0.065),
+            (1.28, s * 0.207, 0, 0.059, 0.072),
+            (1.35, s * 0.194, 0, 0.066, 0.083),
+            (1.39, s * 0.181, 0, 0.068, 0.082),
+            (1.418, s * 0.166, 0, 0.06, 0.065),
             (1.437, s * 0.154, 0, 0.035, 0.041),
             (1.442, s * 0.14, 0, 0.009, 0.014),
         ]
@@ -182,7 +130,14 @@ def top(m, female, part="Cloth", casual=None):
                 (1.115, s * 0.222, -0.005, 0.052, 0.057),
             ] + sleeve[2:]
         name = "Cloth_Sleeves" if casual == 0 else part
-        m.loft(name, sleeve, w, n=20)
+        def cuffs(xyz):
+            x, y, z = np.moveaxis(xyz, -1, 0)
+            edge = np.exp(-(((y - 1.226) / 0.005) ** 2))
+            occlusion = smooth(abs(x), 0.211, 0.164) * smooth(y, 1.40, 1.33)
+            fold = smooth(y, 1.39, 1.32) * np.sin(66 * y + 31 * z)
+            return [245, 249, 255] - (0.1 * edge + 0.16 * occlusion + 0.025 * fold)[..., None] * [240, 200, 160]
+
+        m.loft(name, sleeve, w, cuffs, n=24)
         if blouse:
             m.loft(
                 part,
@@ -206,13 +161,13 @@ def top(m, female, part="Cloth", casual=None):
     if casual in (2, 4):
         return front
     # Placket and collar are shaped independently of the shirt body.
-    u, v = np.meshgrid(np.linspace(-1, 1, 4), np.linspace(base + 0.003, 1.402, 26))
+    u, v = np.meshgrid(np.linspace(-1, 1, 4), np.linspace(base + 0.003, 1.396, 26))
     m.surface(
         part, np.stack((0.010 * u, v, front(0.010 * u, v) + 0.002), -1), trunk, "eef2fa"
     )
 
     def neckline(xyz, a, y):
-        xyz[..., 1] -= 0.069 * np.maximum(0, np.cos(a)) ** 6
+        xyz[..., 1] -= 0.076 * np.maximum(0, np.cos(a)) ** 6
         return xyz
 
     m.loft(
@@ -273,7 +228,6 @@ def insignia(m, female, front):
     )
     if female:
         # Both white chevrons follow the face of the hanging tie.
-        u, v = np.meshgrid(np.linspace(-1, 1, 11), np.linspace(0, 1, 20))
         for lo, hi, col in [
             (0, 0.042, GREEN),
             (0.042, 0.077, WHITE),
@@ -281,6 +235,7 @@ def insignia(m, female, front):
             (0.112, 0.148, WHITE),
             (0.148, 1, GREEN),
         ]:
+            u, v = np.meshgrid(np.linspace(-1, 1, 9), np.linspace(0, 1, 18 if hi == 1 else 3))
             t = lo + (hi - lo) * v
             x = u * (0.048 - 0.033 * t)
             y = 1.014 + 0.366 * t + 0.036 * abs(u) * (1 - t)

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   BookOpen,
   PlaceIcon,
@@ -17,7 +18,6 @@ import {
   Play,
   Search,
   Settings2,
-  Sparkles,
   BookMarked,
   X,
 } from "@/components/Icons";
@@ -26,7 +26,7 @@ import {
   enterGate,
   change,
   closest,
-  details,
+  interact,
   input,
   isGuide,
   navigate,
@@ -36,13 +36,15 @@ import {
   travelTime,
   useGame,
 } from "@/lib/game";
+import { stick } from "@/lib/controller";
 import { lengthOf } from "@world/navigation";
 import { stampKey } from "@/lib/passport";
 import CampusMap from "./Map";
-import ExplorerTools, { Modes } from "./ExplorerTools";
+import ExplorerTools, { Modes, Toast } from "./ExplorerTools";
 import { Menu, Users } from "@/components/Icons";
 
-function Compass({ yaw }: { yaw: number }) {
+function Compass() {
+  const yaw = useGame((g) => g.yaw);
   const degree = ((((yaw * 180) / Math.PI) % 360) + 360) % 360;
   return (
     <div className="compass" aria-label={"Heading " + Math.round(degree) + " degrees"}>
@@ -63,23 +65,25 @@ function Compass({ yaw }: { yaw: number }) {
     </div>
   );
 }
-function TouchControls() {
+const TouchControls = memo(function TouchControls() {
   const zone = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const run = useRef<number | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; radius: number } | null>(null);
+  const run = useRef<{ id: number; button: HTMLButtonElement } | null>(null);
   const [origin, setOrigin] = useState<React.CSSProperties>();
-  const [move, setMove] = useState([0, 0]);
+  const knob = useRef<HTMLSpanElement>(null);
   const panelOpen = useGame((g) => !!g.panel);
 
   function releaseStick(e?: React.PointerEvent) {
     if (!drag.current || (e && drag.current.id !== e.pointerId)) return;
     drag.current = null;
     input.stick = [0, 0];
-    setMove(input.stick);
+    knob.current?.parentElement?.removeAttribute("data-held");
+    knob.current?.style.removeProperty("transform");
     setOrigin(undefined);
   }
   function releaseRun(e?: React.PointerEvent) {
-    if (e && run.current !== e.pointerId) return;
+    if (e && run.current?.id !== e.pointerId) return;
+    run.current?.button.removeAttribute("data-held");
     run.current = null;
     input.run = false;
   }
@@ -95,7 +99,9 @@ function TouchControls() {
       if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return;
       e.stopPropagation();
       pad.setPointerCapture(e.pointerId);
-      drag.current = { id: e.pointerId, x, y };
+      const radius = knob.current!.parentElement!.getBoundingClientRect().width / 2;
+      drag.current = { id: e.pointerId, x, y, radius };
+      knob.current?.parentElement?.setAttribute("data-held", "");
       const center = (n: number) => `clamp(var(--radius), ${n}px, 100% - var(--radius))`;
       setOrigin({ left: center(x - bounds.left), top: center(y - bounds.top) });
     }
@@ -121,9 +127,10 @@ function TouchControls() {
     if (!start || start.id !== e.pointerId) return;
     const x = e.clientX - start.x,
       y = e.clientY - start.y;
-    const d = Math.max(34, Math.hypot(x, y));
-    input.stick = [x / d, y / d];
-    setMove(input.stick);
+    const range = start.radius * 0.78;
+    input.stick = stick(x / range, y / range, 0.09);
+    if (knob.current)
+      knob.current.style.transform = `translate3d(${input.stick[0] * 50}%,${input.stick[1] * 50}%,0)`;
   }
   return (
     <>
@@ -142,11 +149,12 @@ function TouchControls() {
             if (drag.current || e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             const b = e.currentTarget.getBoundingClientRect();
-            drag.current = { id: e.pointerId, x: b.left + b.width / 2, y: b.top + b.height / 2 };
+            drag.current = { id: e.pointerId, x: b.left + b.width / 2, y: b.top + b.height / 2, radius: b.width / 2 };
+            e.currentTarget.setAttribute("data-held", "");
             track(e);
           }}
         >
-          <span style={{ transform: `translate(${move[0] * 50}%,${move[1] * 50}%)` }} />
+          <span ref={knob} />
         </div>
       </div>
       <button
@@ -155,7 +163,8 @@ function TouchControls() {
         onPointerDown={(e) => {
           if (run.current !== null || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          run.current = e.pointerId;
+          run.current = { id: e.pointerId, button: e.currentTarget };
+          e.currentTarget.setAttribute("data-held", "");
           input.run = true;
         }}
         onPointerUp={releaseRun}
@@ -166,26 +175,46 @@ function TouchControls() {
       </button>
     </>
   );
+});
+
+function TravelTime() {
+  const time = useGame((g) => travelTime(lengthOf(g.path)));
+  return <small>{time} · Auto walk</small>;
 }
+
 export default function Hud() {
-  const game = useGame(),
-    { content, position, yaw, visited, toast, destination, path, walking, flat, unavailable } =
-      game;
-  const { mission, next, remaining } = active(game),
-    near = closest(position);
+  const overview = useGame((g) => !g.flat && g.view !== "walk");
+  return overview ? <ExplorerTools /> : <WalkingTools />;
+}
+
+function WalkingTools() {
+  const game = useGame(useShallow((g) => ({
+    content: g.content,
+    mission: g.mission,
+    visited: g.visited,
+    stamps: g.stamps,
+    walking: g.walking,
+    destination: g.destination,
+    flat: g.flat,
+    unavailable: g.unavailable,
+    arrival: g.arrival,
+    near: closest(g.position),
+  })));
+  const { content, visited, destination, walking, flat, unavailable, near } = game;
+  const { mission, next, remaining } = active(game);
   const name = (id: string) => content.places.find((p) => p.id === id)?.name;
   const [max, setMax] = useState(false),
     [full, setFull] = useState(false);
   useEffect(() => {
     setFull(document.fullscreenEnabled);
     const check = () => setMax(!!document.fullscreenElement);
+    check();
     document.addEventListener("fullscreenchange", check);
     return () => document.removeEventListener("fullscreenchange", check);
   }, []);
-  if (!flat && game.view !== "walk") return <ExplorerTools />;
   const action = next
     ? isGuide(next.id)
-      ? "Meet " + next.name + ", your guide"
+      ? "Meet " + next.name
       : next.name
     : game.stamps[stampKey(mission)]
       ? "Stamp collected!"
@@ -200,9 +229,7 @@ export default function Hud() {
           <h1>
             Kampus<span>Konek</span>
           </h1>
-          <p>
-            SNSU Main Campus <b>Plan</b>
-          </p>
+          <p>SNSU Main Campus</p>
         </div>
       </div>
       <button className="task" title="Open passport" onClick={() => open("missions")}>
@@ -221,7 +248,7 @@ export default function Hud() {
           </b>
         </span>
       </button>
-      {!flat && <Compass yaw={yaw} />}
+      {!flat && <Compass />}
       <div className="tools">
         <button className="search glass" aria-label="Search campus" onClick={() => open("search")}>
           <Search />
@@ -320,7 +347,7 @@ export default function Hud() {
           <Navigation />
           <div>
             {name(destination)}
-            <small>{travelTime(lengthOf(path))} · Auto walk</small>
+            <TravelTime />
           </div>
           <button
             aria-label={walking ? "Pause walk" : "Auto walk"}
@@ -339,19 +366,14 @@ export default function Hud() {
         </button>
       )}
       {near && !walking && (
-        <button className="interact" onClick={() => details(near)}>
+        <button key={near} className="interact" aria-keyshortcuts="E" onClick={() => interact(near)}>
           {isGuide(near) ? <Wave size={21} /> : <PlaceIcon id={near} size={21} />}
-          <kbd>E</kbd>
+          <kbd aria-hidden="true">E</kbd>
           {isGuide(near) ? "Talk to " : "Explore "}
           {name(near)}
         </button>
       )}
-      {toast && (
-        <div role="status" className="toast">
-          <Sparkles />
-          {toast}
-        </div>
-      )}
+      <Toast />
     </div>
   );
 }

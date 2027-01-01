@@ -1,14 +1,45 @@
 @import "tailwindcss";
 :root {
   --surface: #fff;
-  --canvas: #f5f7f6;
-  --muted: #edf1ef;
-  --text-primary: #152b25;
-  --text-secondary: #4c615a;
-  --border: #d2ddd8;
-  --accent: #00644c;
-  --accent-hover: #004e3a;
-  --selected: #e1f3eb;
+  --paper: #fffef8;
+  --canvas: #f6f9f6;
+  --muted: #ebf2ef;
+  --ink: #103a39;
+  --text-primary: var(--ink);
+  --text-secondary: #486460;
+  --border: #d2e1dc;
+  --accent: #00775c;
+  --accent-hover: #005e4b;
+  --selected: #d9f6ea;
+  --gold: #ffda56;
+  --sun: #ffb630;
+  --forest: #073c38;
+  --evergreen: linear-gradient(120deg, #0a5550, #063c39 76%);
+  --jade: linear-gradient(170deg, #009472, var(--accent) 80%);
+  --sunlight: linear-gradient(175deg, #ffe578, #ffcb3a 70%, #ffc032);
+  --map: #087658;
+  --walk: #a45708;
+  --aerial: #2261af;
+  --route: #ea9014;
+  --player: #1676e4;
+  --object: #017960;
+  --guides: #b44161;
+  --passport: #95600c;
+  --directory: #2167a9;
+  --info: #704bb2;
+  --style: #8450a9;
+  --success: #007853;
+  --warning: #924700;
+  --error: #b33333;
+  --float: 0 4px 0 #073c3821, 0 7px 18px #0d363723;
+  --lift: 0 3px 0 #04363230, 0 15px 32px #12372f33;
+  --sheet: 0 5px 0 #c7e4d6, 0 18px 48px #08292540;
+  --button-depth: inset 0 2px 0 #ffffff4a, inset 0 -3px 0 #132e2e26, 0 3px 6px #112c261a;
+  --fast: 125ms;
+  --normal: 210ms;
+  --slow: 360ms;
+  --out: cubic-bezier(.17,.77,.25,1);
+  --spring: cubic-bezier(.2,1.55,.42,1);
   --on-accent: #fff;
   --s1: 0.5rem;
   --s2: 1rem;
@@ -21,21 +52,27 @@
   --top: max(var(--edge), env(safe-area-inset-top));
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
   --face: "Manrope Variable", system-ui, sans-serif;
-  --title: 700 2rem/1.25 var(--face);
-  --headline: 700 1.25rem/1.2 var(--face);
+  --title: 800 2rem/1.2 var(--face);
+  --headline: 800 1.25rem/1.2 var(--face);
   --body-size: 16px;
   --body: 500 var(--body-size)/1.5 var(--face);
   --caption: 500 0.8125rem/1.4 var(--face);
   --curve: 16px;
   --round: 24px;
   --hit: var(--s6);
-  --frost: rgb(255 255 255 / 0.9);
-  --rim: inset 0 1px 0 #fffe, inset 0 -1px 0 #13332a1f, inset 1px 0 0 #fffb, inset -1px 0 0 #fffb;
+  --frost: rgb(255 254 249 / 96%);
+  --rim: inset 0 1px 0 #fff, inset 0 -2px 0 #13332a10, var(--float);
   font: var(--body);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   color: var(--text-primary);
   background: var(--canvas);
+}
+/* Damped spring response, sampled once so presses never need a JS frame loop. */
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, .135 7%, .426 15%, .768 24%, .982 33%, 1.064 41%, 1.077 47%, 1.039 60%, .998 76%, .994 86%, 1);
+  }
 }
 @media (min-width: 1600px) {
   :root {
@@ -45,7 +82,7 @@
 @media (max-width: 760px), (max-height: 560px) {
   :root {
     --edge: clamp(10px, 4vmin, 16px);
-    --title: 700 24px/1.25 var(--face);
+    --title: 800 24px/1.25 var(--face);
     --hit: 44px;
   }
 }
@@ -85,10 +122,16 @@ summary,
 a {
   min-width: var(--hit);
   min-height: var(--hit);
-  transition:
-    background-color 0.16s,
-    color 0.16s,
-    border-color 0.16s;
+  transition: background-color var(--fast), color var(--fast), border-color var(--fast),
+    box-shadow var(--normal), scale var(--slow) var(--spring);
+}
+:where(.game, .panel, .creator) :is(button:enabled, summary, a):not(:where(.atlas-pin, .atlas-location, .marker)):active {
+  scale: .95;
+  transition-duration: 75ms;
+  transition-timing-function: ease-out;
+}
+:where(.panel, .creator, .game) :is(.row, .checkpoint, .passport-row, .primary, .passport-cta):active {
+  scale: .975;
 }
 button:disabled {
   cursor: default;
@@ -131,15 +174,8 @@ textarea::placeholder {
   background: var(--frost);
   border: 1px solid rgb(255 255 255 / 0.78);
   box-shadow: var(--rim);
-  -webkit-backdrop-filter: blur(14px) saturate(1.06);
-  backdrop-filter: blur(14px) saturate(1.06);
   border-radius: var(--round);
   color: var(--text-primary);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root {
-    --frost: var(--surface);
-  }
 }
 :where(
   .primary,
@@ -166,7 +202,8 @@ textarea::placeholder {
 .passport-cta,
 .interact {
   color: var(--on-accent);
-  background: var(--accent);
+  background: var(--jade);
+  box-shadow: var(--button-depth);
   min-height: 56px;
 }
 .secondary {
@@ -178,7 +215,7 @@ textarea::placeholder {
     background-color: var(--muted);
   }
   :is(.primary, .passport-cta, .interact):not(:disabled):hover {
-    background: var(--accent-hover);
+    background: linear-gradient(#008267, var(--accent-hover));
   }
 }
 :where(.preview-dock, .modes, .switch, .passport-header nav) {
@@ -265,12 +302,18 @@ textarea::placeholder {
 }
 .loading {
   gap: clamp(6px, 2dvh, 16px);
+  z-index: 4;
   padding: var(--top) var(--right) var(--bottom) var(--left);
   text-align: center;
   overflow: auto;
   justify-content: safe center;
   touch-action: pan-y;
+  color: white;
+  background: radial-gradient(ellipse at 50% 40%, #0a7461, var(--forest) 86%);
 }
+.hud ~ .loading { pointer-events: none; }
+.loading h1 span { color: var(--gold); }
+.loading button:hover { background: #ffffff1a; border-radius: var(--curve); }
 .loading img {
   width: clamp(48px, 16dvh, 88px);
   height: auto;
@@ -281,7 +324,7 @@ textarea::placeholder {
 }
 .loading p,
 .loading button {
-  color: var(--text-secondary);
+  color: #ddfff3;
 }
 .loading button {
   font: var(--caption);
@@ -289,7 +332,7 @@ textarea::placeholder {
 }
 .loading div {
   width: 192px;
-  background: var(--muted);
+  background: #ffffff2b;
   height: 8px;
   border-radius: var(--s1);
   overflow: hidden;
@@ -299,7 +342,7 @@ textarea::placeholder {
   display: block;
   width: 50%;
   height: 100%;
-  background: var(--accent);
+  background: var(--sunlight);
   animation: slide 1.2s ease-in-out infinite alternate;
 }
 @keyframes slide {
@@ -310,12 +353,31 @@ textarea::placeholder {
     transform: translateX(110%);
   }
 }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(9px); }
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(.72); }
+}
+@keyframes fill-meter {
+  from { transform: scaleX(0); }
+}
+@keyframes twinkle {
+  from { opacity: 0; scale: .4; rotate: -20deg; }
+  50% { opacity: 1; scale: 1.2; }
+  to { opacity: 0; scale: .7; rotate: 25deg; }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0s !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-iteration-count: 1 !important;
   }
 }

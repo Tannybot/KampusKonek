@@ -1,25 +1,33 @@
 """Rebuild from the repository root with python tools/students/build.py."""
 
 import subprocess
+from functools import cache
 from pathlib import Path
 
 import numpy as np
+from anatomy import arms
 from head import face, hair
 from mesh import PUBLIC
 from motion import SIDES, animations, skeleton
-from tailor import Student, arms, bottoms, insignia, top
+from tailor import Student, arm_weights, bottoms, insignia, top
 
 PRINT = Path(__file__).with_name("print.mjs")
+
+
+@cache
+def hair_print():
+    return subprocess.check_output(["node", str(PRINT), "--hair"])
 
 
 def student(female=False, library=False):
     m = Student()
     skeleton(m)
     m.textures["SNSU"] = (PUBLIC / "snsu-seal.png").read_bytes()
+    m.textures["Strands"] = hair_print()
     m.materials.update(
         Cloth=("ffffff", 0.86, None),
         Leather=("ffffff", 0.31, None),
-        Hair=("30212a" if female else "231e2c", 0.58, None),
+        Hair=("452a27" if female else "231e2c", 0.51, "Strands"),
         Seal=("ffffff", 0.91, "SNSU"),
     )
     if library:
@@ -29,13 +37,13 @@ def student(female=False, library=False):
         ["node", str(PRINT)] + (["--female"] if female else [])
     )
     m.materials.update(
-        Skin=("f2b388", 0.82, None),
+        Skin=("f2b388", 0.71, None),
         Features=("ffffff", 0.85, None),
         Print=("ffffff", 0.79, "Details"),
     )
     face(m, female)
     hair(m, 3 if female else 0)
-    arms(m, female)
+    arms(m, female, arm_weights)
     front = top(m, female)
     insignia(m, female, front)
     bottoms(m, female)

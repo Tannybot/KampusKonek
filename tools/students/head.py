@@ -3,128 +3,58 @@
 from math import cos, pi, sin
 
 import numpy as np
+from anatomy import skull
 from mesh import blend, smooth
 from motion import SIDES
-from scipy.interpolate import PchipInterpolator
+
 
 
 def face(m, female):
-    # Chin, mandible, cheekbone, brow, temples and cranium. Interpolate the
-    # contours independently so the jaw can taper without pinching the mouth.
-    contours = np.array(
-        [
-            [1.496, 0.002, 0.073, 0.066],
-            [1.500, 0.021, 0.085, 0.025],
-            [1.511, 0.041, 0.091, -0.004],
-            [1.528, 0.059, 0.095, -0.042],
-            [1.548, 0.072, 0.096, -0.071],
-            [1.585, 0.086, 0.096, -0.096],
-            [1.61, 0.089, 0.095, -0.102],
-            [1.642, 0.091, 0.099, -0.104],
-            [1.678, 0.089, 0.096, -0.097],
-            [1.706, 0.078, 0.082, -0.078],
-            [1.73, 0.047, 0.052, -0.048],
-            [1.743, 0.003, 0.003, -0.003],
-        ]
-    )
-    if female:
-        contours[1:6, 1] *= [0.84, 0.89, 0.91, 0.95, 0.99]
-        contours[0:5, 0] += [0.005, 0.005, 0.004, 0.003, 0.002]
-    profile = PchipInterpolator(contours[:, 0], contours[:, 1:])
-
-    def relief(x, y):
+    def front(x, y):
         def bump(cx, cy, wx, wy):
             return np.exp(-(((abs(x) - cx) / wx) ** 2) - ((y - cy) / wy) ** 2)
 
+        # Rounded cheek planes, a short bridge with a lifted tip and a soft chin.
+        taper = 1 - (0.17 if female else 0.1) * smooth(y, 1.59, 1.51)
+        radius = (x / (0.082 * taper)) ** 2 + ((y - 1.616) / 0.115) ** 2
         return (
-            0.013 * bump(0, 1.582, 0.012, 0.036)
-            + 0.012 * bump(0, 1.571, 0.012, 0.011)
-            + 0.007 * bump(0.012, 1.568, 0.008, 0.007)
-            + 0.005 * bump(0.04, 1.586, 0.026, 0.022)
-            - 0.005 * bump(0.041, 1.613, 0.028, 0.015)
-            + 0.004 * bump(0, 1.543, 0.029, 0.012)
-        )
-
-    def front(x, y):
-        w, f, b = np.moveaxis(profile(y), -1, 0)
-        return (
-            (f + b) / 2
-            + (f - b) / 2 * np.maximum(0, 1 - (x / w) ** 2) ** 0.38
-            + relief(x, y)
+            0.045 + 0.056 * np.maximum(0, 1 - 0.92 * radius) ** 0.76
+            + 0.009 * bump(0, 1.582, 0.013, 0.033)
+            + 0.012 * bump(0, 1.568, 0.011, 0.009)
+            + 0.005 * bump(0.012, 1.565, 0.007, 0.006)
+            + 0.007 * bump(0.045, 1.583, 0.027, 0.021)
+            - 0.004 * bump(0.038, 1.613, 0.025, 0.017)
+            + 0.009 * bump(0, 1.542, 0.03, 0.017)
+            + 0.012 * bump(0, 1.515, 0.034, 0.019)
         )
 
     def skin(xyz):
-        x, y, z = np.moveaxis(xyz, -1, 0)
-        cheek = np.exp(
-            -(((abs(x) - 0.051) / 0.028) ** 2) - ((y - 1.587) / 0.017) ** 2
-        ) * smooth(z, 0.03, 0.07)
-        edge = 1 - 0.14 * smooth(y, 1.645, 1.695) - 0.09 * smooth(y, 1.534, 1.5)
-        return (np.array([255, 255, 255]) - cheek[..., None] * [0, 24, 17]) * edge[
-            ..., None
-        ]
+        x, y, z = xyz.T
+        cheek = np.exp(-(((abs(x) - 0.052) / 0.024) ** 2) - ((y - 1.582) / 0.017) ** 2)
+        socket = np.exp(-(((abs(x) - 0.038) / 0.028) ** 2) - ((y - 1.624) / 0.018) ** 2)
+        warmth = (cheek + socket * 0.62) * smooth(z, 0.04, 0.065)
+        shade = 1 - 0.16 * smooth(y, 1.64, 1.69) - 0.2 * np.exp(-(((y - 1.494) / 0.026) ** 2))
+        return ([255, 255, 255] - warmth[:, None] * [0, 39, 27]) * shade[:, None]
 
-    ys = np.linspace(contours[0, 0], 1.743, 46)[:, None]
-    width, f, b = np.moveaxis(profile(ys), -1, 0)
-    a = np.linspace(-pi, pi, 81)
-    x = width * np.sin(a)
-    z = np.where(np.cos(a) >= 0, front(x, ys), (f + b) / 2 + (f - b) / 2 * np.cos(a))
-    m.surface(
-        "Skin", np.stack(np.broadcast_arrays(x, ys, z), -1), "Head", skin, wrap=True
-    )
-    m.loft(
-        "Skin",
-        [
-            (1.405, 0, 0.001, 0.071, 0.066),
-            (1.468, 0, 0, 0.057, 0.055),
-            (1.515, 0, 0.002, 0.05, 0.051),
-            (1.564, 0, -0.009, 0.054, 0.054),
-        ],
-        lambda x, y, z: blend("Chest", "Neck", smooth(y, 1.434, 1.51)),
-        "f1dbd1",
-    )
-    for s, side in SIDES:
-        m.loft(
-            "Skin",
-            [
-                (1.564, s * 0.087, -0.006, 0.003, 0.004),
-                (1.572, s * 0.09, -0.006, 0.011, 0.011),
-                (1.600, s * 0.093, -0.011, 0.014, 0.013),
-                (1.618, s * 0.093, -0.01, 0.011, 0.01),
-                (1.624, s * 0.092, -0.01, 0.004, 0.004),
-            ],
-            "Head",
-            "f6dacf",
-            12,
-        )
-        m.sweep(
-            "Skin",
-            [
-                (s * 0.096, 1.579, 0.004),
-                (s * 0.101, 1.601, -0.001),
-                (s * 0.095, 1.611, 0.001),
-            ],
-            [0.001, 0.004, 0.001],
-            "Head",
-            "c68b78",
-            n=6,
-        )
+    skull(m, female, front, skin)
+    for s, _ in SIDES:
         # Eyelid art follows the curved socket. Both eyes share a blink joint.
-        u, v = np.meshgrid(np.linspace(0, 1, 12), np.linspace(0, 1, 8))
-        x = s * (0.011 + u * 0.054)
-        y = 1.612 + (v - 0.5) * (0.035 if female else 0.031) + 0.003 * (u - 0.5)
-        z = front(x, y) + 0.0015 + 0.002 * np.sin(u * pi) * np.sin(v * pi)
+        u, v = np.meshgrid(np.linspace(0, 1, 17), np.linspace(0, 1, 11))
+        x = s * (0.009 + u * 0.059)
+        y = 1.612 + (v - 0.5) * (0.046 if female else 0.042) - 0.002 * (u - 0.5)
+        z = front(x, y) + 0.002 + 0.0032 * np.sin(u * pi) * np.sin(v * pi)
         m.print_patch(
             np.stack((x, y, z), -1), "Eyes", (320 * (s > 0), 0, 320, 185), flip=s < 0
         )
         pts = [
             (s * x, y, front(x, y) + 0.0018)
-            for x, y in [(0.016, 1.638), (0.031, 1.642), (0.051, 1.643), (0.067, 1.635)]
+            for x, y in [(0.014, 1.641), (0.031, 1.648), (0.05, 1.648), (0.066, 1.639)]
         ]
         m.sweep(
             "Features",
             pts,
-            [0.0012, 0.0029 if female else 0.004, 0.0028, 0.00025],
-            "Head",
+            [0.0017, 0.0034 if female else 0.005, 0.0033, 0.00025],
+            "Brows",
             "362329",
             depth=0.52,
             n=7,
@@ -134,7 +64,7 @@ def face(m, female):
             "Features",
             [
                 (s * x, y, front(x, y) + 0.00065)
-                for x, y in [(0.006, 1.562), (0.009, 1.563), (0.012, 1.563)]
+                for x, y in [(0.005, 1.561), (0.009, 1.562), (0.012, 1.562)]
             ],
             [0.0002, 0.00095, 0.00015],
             "Head",
@@ -142,8 +72,12 @@ def face(m, female):
             n=5,
         )
     u, v = np.meshgrid(np.linspace(-1, 1, 17), np.linspace(0, 1, 6))
-    x, y = u * 0.025, 1.534 + v * 0.016
-    m.print_patch(np.stack((x, y, front(x, y) + 0.001), -1), "Head", (0, 193, 240, 80))
+    x, y = u * 0.029, 1.532 + v * 0.02
+    m.print_patch(
+        np.stack((x, y, front(x, y) + 0.0016), -1),
+        lambda x, y, z: blend("Head", "Smile", smooth(abs(x), 0.006, 0.028)),
+        (0, 193, 240, 80),
+    )
 
 
 def hair(m, cut):
@@ -168,7 +102,35 @@ def hair(m, cut):
     def lock(points, r, axis=(0, 0, 1), weights="Head", shade="ffffff", depth=0.48):
         m.sweep(part, points, r, weights, shade, depth=depth, axis=axis, n=8, steps=14)
 
-    for s, side in SIDES:
+    if cut in (0, 3):
+        # Asymmetric crest curling away from the forehead. Follow each broad
+        # ribbon with a finer curl to break up the silhouette at the tips.
+        for i in range(6):
+            f = i / 5
+            lift = (0.011 if cut == 0 else 0.004) * sin(4 * i)
+            start = -0.061 + f * 0.032
+            sweep = [
+                (start, 1.696 + 0.039 * f, 0.055 - 0.034 * f),
+                (start + 0.01, 1.716 + 0.028 * f + lift, 0.095 - 0.037 * f),
+                (0.004, 1.703 + 0.055 * f + lift, 0.109 - 0.07 * f),
+                (0.054, 1.675 + 0.06 * f, 0.101 - 0.053 * f),
+                (0.096, 1.644 + 0.051 * f, 0.051 - 0.052 * f),
+                (0.096 + 0.006 * f, 1.591 + 0.073 * f, 0.028 - 0.054 * f),
+            ]
+            if cut == 0:
+                sweep[3] = (0.045, 1.673 + 0.056 * f + lift, 0.118 - 0.057 * f)
+                sweep[4] = (0.078 + 0.019 * f, 1.67 + 0.048 * f, 0.09 - 0.052 * f)
+                sweep[-1] = (0.071 + 0.042 * f, 1.636 + 0.079 * f + lift, 0.077 - 0.042 * f)
+            lock(sweep, [0.003, 0.021, 0.024, 0.021, 0.013, 0.0005],
+                 (0.3, 0.38, 1), shade=["f8f0eb", "d7c8c5", "fffaf6"][i % 3], depth=0.56)
+        for i in range(4):
+            f = i / 3
+            lock([(-0.034, 1.718 + 0.028 * f, 0.07 - 0.032 * f),
+                  (-0.069, 1.707 + 0.035 * f, 0.087 - 0.053 * f),
+                  (-0.095, 1.658 + 0.053 * f, 0.05 - 0.054 * f),
+                  (-0.089 - 0.014 * f, 1.607 + 0.063 * f, 0.027 - 0.05 * f)],
+                 [0.014, 0.021, 0.017, 0.001], (-0.65, 0.5, 0.7), depth=0.62)
+    for s, _ in SIDES:
         # Thin face-framing locks leave the ear partially visible.
         lock(
             [
@@ -206,14 +168,19 @@ def hair(m, cut):
                 shade=["ddced0", "f1e9eb", "e6dada"][i % 3],
                 depth=0.32,
             )
-        if short:
+        if cut == 3:
+            lock([(s * 0.082, 1.674, 0.054), (s * 0.092, 1.623, 0.051),
+                  (s * 0.086, 1.563, 0.057), (s * 0.101, 1.516, 0.041),
+                  (s * 0.094, 1.474, 0.023)],
+                 [0.008, 0.012, 0.009, 0.005, 0.0002], (s, 0, 0.6), depth=0.67)
+        if short or cut in (0, 3):
             continue
         # Lay a continuous curved fringe from the part to the opposite temple.
         # Thickness tapers at the tips and towards the crown.
-        parting = -0.039 if cut == 0 else 0.002
+        parting = 0.002
         for i in range(6):
             f = i / 5
-            if tied:
+            if cut == 5:
                 end_x = s * (0.089 + 0.004 * sin(6 * i))
                 end_y = 1.66 - 0.085 * f
                 pts = [
@@ -236,7 +203,6 @@ def hair(m, cut):
                     depth=0.37,
                 )
                 continue
-            wide = cut == 0 and s > 0
             tx = s * 0.09
             end_x = tx + (parting - tx) * (0.76 * f)
             end_y = 1.612 + 0.052 * f + 0.016 * sin(5 * i + s)
@@ -262,10 +228,6 @@ def hair(m, cut):
                     0.05 + 0.062 * f,
                 ),
             ]
-            if wide:
-                pts[2] = (0.073 - 0.094 * f, 1.722 + 0.006 * f, 0.065 + 0.029 * f)
-                pts[3] = (0.091 - 0.093 * f, 1.667 + 0.019 * f, 0.052 + 0.069 * f)
-                end_x += 0.017 * f
             pts.append((end_x, end_y, 0.117 - 0.072 * (end_x / 0.09) ** 2))
             lock(
                 pts,
@@ -293,15 +255,18 @@ def hair(m, cut):
                 [
                     (dx * 0.02, 1.626, -0.09),
                     (dx * 0.023, 1.59, -0.125 + dz * 0.017),
-                    (dx * 0.032, 1.515, -0.148 + dz * 0.022),
-                    (dx * 0.03 + 0.007, 1.422, -0.154 + dz * 0.022),
+                    (dx * 0.045 + 0.012, 1.505, -0.153 + dz * 0.036),
+                    (dx * 0.051 - 0.008, 1.412, -0.148 + dz * 0.035),
                     (
-                        dx * 0.02 - 0.012,
-                        1.339 + 0.023 * sin(i * 4),
+                        dx * 0.046 + 0.017, 1.324, -0.172 + dz * 0.033,
+                    ),
+                    (
+                        dx * 0.039 - 0.012,
+                        1.232 + 0.038 * sin(i * 4),
                         -0.171 + dz * 0.022,
                     ),
                 ],
-                [0.012, 0.024, 0.025, 0.021, 0.001],
+                [0.012, 0.024, 0.032, 0.033, 0.021, 0.001],
                 (dx, 0, dz),
                 "Tail",
                 ["dfd4d4", "fff7eb", "f6ece7"][i % 3],

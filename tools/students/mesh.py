@@ -10,6 +10,9 @@ from scipy.interpolate import CubicSpline
 from scipy.spatial.transform import Rotation
 
 PUBLIC = Path(__file__).resolve().parents[2] / "apps/web/public"
+HEAD_SCALE = np.array([1.32, 1.22, 1.23])
+PIVOT = np.array([0, 1.5, 0])
+HEAD_JOINTS = ("Head", "Eyes", "Brows", "Smile", "Tail")
 
 
 def smooth(x, lo, hi):
@@ -41,6 +44,8 @@ class Model:
         self.textures = {}
 
     def bone(self, name, parent, xyz):
+        if name in HEAD_JOINTS:
+            xyz = PIVOT + (xyz - PIVOT) * HEAD_SCALE
         self.joints[name] = (parent, np.array(xyz, float))
 
     def surface(
@@ -55,19 +60,21 @@ class Model:
         )
         if flip:
             faces = faces[:, ::-1]
-        p = xyz.reshape(-1, 3)
+        if uv is None:
+            uv = np.stack(np.meshgrid(np.linspace(0, 1, n), np.linspace(1, 0, m)), -1)
+        tint = color(xyz) if callable(color) else color
+        self.indexed(part, xyz.reshape(-1, 3), faces, weights, tint, uv.reshape(-1, 2), n if wrap else 0)
+
+    def indexed(self, part, p, faces, weights, color, uv, seam=0):
         a, b, c = p[faces].transpose(1, 0, 2)
         normals = np.zeros_like(p)
         cross = np.cross(b - a, c - a)
         for inds in faces.T:
             np.add.at(normals, inds, cross)
-        if wrap:
-            normals[::n] += normals[n - 1 :: n]
-            normals[n - 1 :: n] = normals[::n]
-        if uv is None:
-            uv = np.stack(np.meshgrid(np.linspace(0, 1, n), np.linspace(1, 0, m)), -1)
-        tint = linear(color(xyz) if callable(color) else color)
-        colors = np.broadcast_to(tint, xyz.shape).reshape(-1, 3)
+        if seam:
+            normals[::seam] += normals[seam - 1 :: seam]
+            normals[seam - 1 :: seam] = normals[::seam]
+        colors = np.broadcast_to(linear(color).reshape(-1, 3), p.shape)
         influences = np.zeros((len(p), 4), dtype=np.uint8)
         factors = np.zeros((len(p), 4), dtype=np.uint8)
         lookup = list(self.joints)
@@ -86,6 +93,12 @@ class Model:
         # Quantization can round a small blend to zero. Clear the corresponding
         # joint index too, as required by glTF for unused weight slots.
         influences[factors == 0] = 0
+        # Bake the portrait proportions into the shared bind space, including
+        # every haircut, the animated ponytail and interchangeable accessories.
+        head = np.isin(influences, [lookup.index(j) for j in HEAD_JOINTS])
+        scale = 1 + (factors * head).sum(1)[:, None] / 255 * (HEAD_SCALE - 1)
+        p = PIVOT + (p - PIVOT) * scale
+        normals /= scale
         self.parts[part].append(
             (p, unit(normals), uv.reshape(-1, 2), colors, influences, factors, faces)
         )
@@ -123,6 +136,11 @@ class Model:
         xyz = path(t)[:, None] + r * (
             wide[:, None] * np.sin(angle) + thin[:, None] * depth * np.cos(angle)
         )
+        if part.startswith("Hair_"):
+            # Shade the roots, overlapping edges and fine ridges of each lock.
+            ridges = 0.97 + 0.03 * np.cos(4 * angle.T + 0.5 * t[:, None])
+            sheen = 0.88 + 0.12 * np.sin(np.pi * t)
+            color = np.array(list(bytes.fromhex(color))) * (sheen[:, None] * ridges)[..., None]
         self.surface(part, xyz, weights, color, wrap=True)
 
     def save(self, filename):
@@ -188,7 +206,8 @@ class Model:
             mat = {"name": name, "pbrMetallicRoughness": pbr, "doubleSided": True}
             if tex:
                 pbr["baseColorTexture"] = {"index": list(self.textures).index(tex)}
-                mat.update(alphaMode="MASK", alphaCutoff=0.42)
+                if tex != "Strands":
+                    mat.update(alphaMode="MASK", alphaCutoff=0.42)
             doc["materials"].append(mat)
 
         inverse = []

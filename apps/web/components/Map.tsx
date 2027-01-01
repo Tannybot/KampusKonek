@@ -283,7 +283,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
         </defs>
       )}
       {path.length > 1 &&
-        ["#fff8da", "#e88a19"].map((color, i) => (
+        ["#fff8da", "var(--route)"].map((color, i) => (
           <polyline
             key={color}
             points={path.map((p) => p.join(",")).join(" ")}
@@ -303,7 +303,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
           r={1.45}
           stroke="white"
           strokeWidth={0.42}
-          fill="#e88a19"
+          fill="var(--route)"
         />
       )}
       {content.places.map(({ id, name }) => {
@@ -336,10 +336,10 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
               r={r}
               fill={
                 destination === id || guide
-                  ? "#d4800e"
+                  ? "var(--walk)"
                   : visited.includes(id)
-                    ? "#489d78"
-                    : "#095943"
+                    ? "var(--success)"
+                    : "var(--forest)"
               }
               stroke="white"
               strokeWidth=".29"
@@ -379,7 +379,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
           stroke="white"
           strokeLinejoin="round"
           strokeWidth=".46"
-          fill="#2378f5"
+          fill="var(--player)"
         />
       </g>
     </svg>

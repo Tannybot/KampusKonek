@@ -1,26 +1,48 @@
 // UV print sheet. Original vector details at the resolution of a portrait close-up.
 import sharp from "sharp";
 
+// A small repeating grain along the UV direction of the sculpted locks.
+if (process.argv.includes("--hair")) {
+  const grain = Buffer.alloc(128 * 128);
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 128; x++) {
+      const u = (x + 1.2 * Math.sin(y / 29)) * Math.PI / 64;
+      const light = 221 + 17 * Math.cos(14 * u) + 13 * Math.sin(33 * u + y / 44)
+        + 15 * Math.sin(47 * u) + 6 * Math.sin(6 * u + y / 26);
+      grain[y * 128 + x] = Math.min(255, light);
+    }
+  }
+  const png = await sharp(grain, { raw: { width: 128, height: 128, channels: 1 } })
+    .png({ palette: true, colours: 32 }).toBuffer();
+  await new Promise((resolve) => process.stdout.write(png, resolve));
+  process.exit(0);
+}
+
 const female = process.argv.includes("--female");
+const lid = "M14 110 C30 17 164 -10 265 65 C267 163 88 198 14 110Z";
 const eye = (x, sign) => `
   <g transform="translate(${x} 0)">
-    <path fill="#fdf6ec" d="M19 110 Q114 -3 277 65 Q259 165 141 155 Q69 153 19 110Z"/>
+    <path fill="url(#ivory)" d="${lid}"/>
     <g clip-path="url(#white)">
-      <ellipse cx="140" cy="88" rx="68" ry="77" fill="#2b1a26"/>
-      <ellipse cx="140" cy="87" rx="60" ry="70" fill="url(#amber)"/>
-      <ellipse cx="140" cy="83" rx="32" ry="46" fill="#231524"/>
-      <path fill="#352330" opacity=".35" d="M8 15H280V86Q143 51 8 118Z"/>
-      <circle cx="${140 + sign * 36}" cy="71" r="14" fill="#fff"/>
-      <circle cx="${140 - sign * 25}" cy="126" r="7" fill="#ffde93"/>
+      <ellipse cx="134" cy="91" rx="75" ry="77" fill="#2e1821"/>
+      <ellipse cx="134" cy="90" rx="68" ry="71" fill="url(#amber)"/>
+      <ellipse cx="134" cy="85" rx="48" ry="55" fill="#1b111b"/>
+      <path fill="#352330" opacity=".4" d="M8 15H280V79Q132 36 8 107Z"/>
+      <circle cx="${134 + sign * 39}" cy="66" r="19" fill="#fff"/>
+      <circle cx="${134 - sign * 40}" cy="121" r="8" fill="#ffe6b1"/>
+      <circle cx="${134 + sign * 60}" cy="91" r="6" fill="#ffeff2"/>
     </g>
-    <path fill="#271821" d="M13 118 Q100 0 265 47 L${female ? "309 29 281 66 295 64 260 84" : "293 39 275 73"} Q124 11 13 118"/>
-    <path d="M34 127 Q126 189 234 136 Q136 175 34 127" fill="#834241"/>
-    <path d="M69 57Q153 -1 243 24 Q134 7 69 57Z" fill="#944f45"/>
+    <path fill="#2b1720" d="M14 121 C35 20 158 -30 256 48 L${female ? "303 28 275 63 299 57 257 82" : "282 46 259 73"} C166 0 56 33 14 121"/>
+    <path d="M35 126 Q133 200 242 117 Q153 204 35 126" fill="#844239"/>
+    <path d="M55 49 Q139 -20 229 27 Q139 -8 55 49Z" fill="#9a594a"/>
   </g>`;
 
 const art = `<svg viewBox="0 0 1024 512" width="1024" height="512" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <clipPath id="white"><path d="M19 110 Q114 -3 277 65 Q259 165 141 155 Q69 153 19 110Z"/></clipPath>
+    <clipPath id="white"><path d="${lid}"/></clipPath>
+    <linearGradient id="ivory" x2="0" y2="1">
+      <stop stop-color="#a57d7e"/><stop offset=".57" stop-color="#fffaf2"/>
+    </linearGradient>
     <linearGradient id="amber" x2="0" y2="1">
       <stop stop-color="#291b27"/><stop offset=".54" stop-color="#67372c"/>
       <stop offset=".83" stop-color="#c97733"/><stop offset="1" stop-color="#ffc564"/>
@@ -29,7 +51,7 @@ const art = `<svg viewBox="0 0 1024 512" width="1024" height="512" xmlns="http:/
   ${eye(0, 1)}${eye(320, -1)}
   <g transform="translate(0 193)">
     <path fill="#c76b61" d="M8 21 Q55 38 104 32 L123 36 140 32 Q192 36 232 14 Q124 103 8 21Z"/>
-    <path fill="#783835" d="M4 17 Q118 60 235 11 Q227 21 217 23 Q123 73 14 25Z"/>
+    <path fill="#783835" d="M4 17 Q118 64 235 11 Q227 21 217 23 Q123 82 14 25Z"/>
     <path fill="#f7a498" d="M98 60 Q128 68 155 58 Q130 73 98 60Z"/>
   </g>
   <g font-family="Arial,sans-serif" font-weight="bold">

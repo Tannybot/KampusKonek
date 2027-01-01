@@ -42,6 +42,9 @@ export function useHudLayout() {
     const changes = new MutationObserver(observe);
     changes.observe(hud, { childList: true });
     changes.observe(scene, { childList: true });
+    // A floating stick changes position without resizing. Ignore its moving thumb.
+    const joystick = hud.querySelector(".joystick");
+    if (joystick) changes.observe(joystick, { attributeFilter: ["style"] });
     observe();
     return () => {
       changes.disconnect();

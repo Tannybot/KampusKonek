@@ -1,44 +1,79 @@
 "use client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Shadow } from "@react-three/drei/core/Shadow";
-import { useRef, useEffect } from "react";
+import { Shadow, type ShadowType } from "@react-three/drei/core/Shadow";
+import { memo, useRef, useEffect, useMemo, type RefObject } from "react";
+import { useReducedMotion } from "motion/react";
 import * as T from "three";
 import type { Character } from "@/lib/character";
 import { useStudent } from "./student";
 import { proportions } from "@/lib/character";
 
 type PreviewProps = {
+  onReady: () => void;
   character: Character;
-  angle: number;
+  angle: RefObject<number>;
   speed: number;
   close: boolean;
   greet: boolean;
 };
-function Preview({ character, angle, speed, close, greet }: PreviewProps) {
+function Preview({ character, angle, speed, close, greet, onReady }: PreviewProps) {
   const model = useStudent(character);
-  const turn = useRef(angle);
+  const turn = useRef(angle.current);
+  const reduced = useReducedMotion();
   const focus = useRef(0);
   const scale = proportions[character.build][1] * (character.student ? 0.965 : 1);
+  const feet = useMemo(
+    () =>
+      ["FootL", "FootR"].map((name) => ({
+        bone: model.rig.getObjectByName(name)!,
+        shadow: null as ShadowType | null,
+      })),
+    [model],
+  );
   const { camera, size } = useThree();
+  // The canvas exists before useStudent finishes loading the rig and textures.
+  useEffect(() => {
+    const frame = requestAnimationFrame(onReady);
+    return () => cancelAnimationFrame(frame);
+  }, [onReady]);
   useEffect(() => model.dispose, [model]);
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.067);
-    focus.current = T.MathUtils.damp(focus.current, close ? 1 : 0, 11, dt);
+    const target = close ? 1 : 0;
+    focus.current = reduced ? target : T.MathUtils.damp(focus.current, target, 11, dt);
     const k = focus.current;
-    const length = (4.02 - k * 2.22) * Math.max(1, ((0.58 + k * 0.23) * size.height) / size.width);
+    const length = (4.13 - k * 2.2) * Math.max(1, ((0.58 + k * 0.23) * size.height) / size.width);
     camera.position.set(0, (1.28 + 0.245 * k) * scale, -length * scale);
-    camera.lookAt(0, (0.826 + 0.521 * k) * scale, 0);
-    model.animate(clock.elapsedTime, dt, speed, 0, greet && clock.elapsedTime % 2.4 < 1.9);
-    turn.current = T.MathUtils.damp(turn.current, angle, 14, dt);
+    camera.lookAt(0, (0.865 + 0.525 * k) * scale, 0);
+    model.animate(clock.elapsedTime, dt, speed, 0, greet, speed * dt, true);
+    turn.current = reduced ? angle.current : T.MathUtils.damp(turn.current, angle.current, 14, dt);
     model.rig.rotation.y = turn.current;
+    for (const { bone, shadow } of feet) {
+      if (!shadow) continue;
+      bone.localToWorld(shadow.position.set(0, -0.084, 0.059));
+      const lift = Math.max(0, shadow.position.y / scale - 0.007);
+      shadow.material.opacity = 0.72 * Math.exp(-lift * 19);
+      shadow.position.y = 0.01;
+      shadow.rotation.z = turn.current;
+    }
   });
   return (
     <>
-      <hemisphereLight args={["#fffaff", "#f7e5ec", 1.84]} />
-      <directionalLight position={[4, 6, -5]} intensity={1.84} color="#fff3df" />
-      <directionalLight position={[-3, 3, 4]} intensity={2.1} color="#d4efff" />
+      <hemisphereLight args={["#fffaff", "#ffe1d6", 1.58]} />
+      <directionalLight position={[-4, 6, -5]} intensity={2.15} color="#fff3df" />
+      <directionalLight position={[3, 3, 4]} intensity={2.48} color="#d4efff" />
       <primitive object={model.rig} dispose={null} />
-      <Shadow position={[0, 0.008, 0]} scale={[0.91, 0.62, 1]} opacity={0.62} color="#173633" />
+      {feet.map((foot) => (
+        <Shadow
+          key={foot.bone.name}
+          ref={(mesh) => {
+            foot.shadow = mesh;
+          }}
+          scale={[0.24, 0.43, 1]}
+          color="#172d29"
+        />
+      ))}
+      <Shadow position={[0, 0.008, 0]} scale={[0.91, 0.62, 1]} opacity={0.44} color="#173633" />
       <Shadow
         position={[0.17, 0.007, 0.05]}
         scale={[1.83, 0.95, 1]}
@@ -66,7 +101,7 @@ function Preview({ character, angle, speed, close, greet }: PreviewProps) {
     </>
   );
 }
-export default function FittingRoom(props: PreviewProps) {
+function FittingRoom(props: PreviewProps) {
   return (
     <Canvas
       flat
@@ -78,3 +113,5 @@ export default function FittingRoom(props: PreviewProps) {
     </Canvas>
   );
 }
+
+export default memo(FittingRoom);

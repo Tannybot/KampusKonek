@@ -3,7 +3,7 @@ import { restoreCharacter, type Character } from "./character";
 import layout from "@world/layout.json";
 import seed from "@world/content.json";
 import articles from "@world/handbook.json";
-import { clear, distance, pointRoute, route, type Point } from "@world/navigation";
+import { aroundGuides, clear, distance, pointRoute, route, type Point } from "@world/navigation";
 import { tryStamp, type Stamps } from "./passport";
 
 const content = { ...seed, articles };
@@ -25,19 +25,42 @@ export const targets = layout.targets as Record<string, number>;
 export const at = (id: string) => layout.nodes[targets[id]];
 export const ids = Object.keys(targets);
 const walls = layout.buildings.map((b) => b.rect);
+const guideIds = new Set(layout.guides.map(({ id }) => id));
+export const isGuide = (id: string) => guideIds.has(id);
 export const inRange = (p: Point, id: string) =>
-  distance(at(id), p) < (isGuide(id) ? 2.65 : 1.8) && clear(p, at(id), walls, 0.05);
-export const closest = (p: Point) =>
-  ids.filter((id) => inRange(p, id)).sort((a, b) => distance(at(a), p) - distance(at(b), p))[0];
+  !!at(id) && distance(at(id), p) < (isGuide(id) ? 2.65 : 1.8) && clear(p, at(id), walls, 0.05);
+export function closest(p: Point) {
+  let best: string | undefined;
+  let limit = 2.65;
+  for (const id of ids) {
+    const d = distance(at(id), p);
+    if (d < limit && inRange(p, id)) {
+      limit = d;
+      best = id;
+    }
+  }
+  return best;
+}
+export function interact(expected?: string) {
+  const { panel, ready, position } = read();
+  if (panel || !ready) return;
+  const id = closest(position);
+  if (id && (!expected || expected === id)) {
+    details(id);
+    return true;
+  }
+  if (!id) notify("Move closer to a guide or campus stop.");
+  return false;
+}
 export const planNumber = (id: string) => ids.filter((k) => !isGuide(k)).indexOf(id) + 1;
 export const travelTime = (units: number) => {
   const secs = Math.max(1, Math.ceil(units / 4.5));
   return secs < 60 ? secs + "s" : Math.floor(secs / 60) + "m " + (secs % 60) + "s";
 };
-export const isGuide = (id: string) => layout.guides.some((g) => g.id === id);
 export const input = {
   looking: false,
   keys: new Set<string>(),
+  taps: new Set<string>(),
   stick: [0, 0],
   run: false,
   yaw: 0,
@@ -47,6 +70,7 @@ export const input = {
 };
 export function clearInput() {
   input.keys.clear();
+  input.taps.clear();
   input.looking = false;
   input.stick = [0, 0];
   input.run = false;
@@ -83,6 +107,7 @@ export interface Game {
   quality: Quality;
   showMarkers: boolean;
   toast: string;
+  tone: "info" | "success" | "warning";
   unavailable: boolean;
   ready: boolean;
 }
@@ -109,6 +134,7 @@ export const useGame = create<Game>(() => ({
   quality: "Auto",
   showMarkers: true,
   toast: "",
+  tone: "info",
   unavailable: false,
   ready: false,
 }));
@@ -186,9 +212,9 @@ export function answerChallenge(id: string, answer: string) {
   return true;
 }
 let timer: ReturnType<typeof setTimeout>;
-export function notify(toast: string) {
+export function notify(toast: string, tone: Game["tone"] = "info") {
   clearTimeout(timer);
-  change({ toast });
+  change({ toast, tone });
   timer = setTimeout(() => change({ toast: "" }), 3400);
 }
 export function open(panel: Panel) {
@@ -196,7 +222,8 @@ export function open(panel: Panel) {
   change({ panel });
 }
 export function details(id: string) {
-  const { visited, position, content, destination } = read();
+  const { visited, position, content, destination, panel, selected } = read();
+  if (!at(id) || (panel === "place" && selected === id)) return;
   if (inRange(position, id)) {
     if (!visited.includes(id)) {
       const next = [...visited, id];
@@ -209,6 +236,7 @@ export function details(id: string) {
         earned
           ? "Badge earned · " + earned.badge
           : "Discovered · " + content.places.find((p) => p.id === id)?.name,
+        "success",
       );
     }
     if (destination === id) stop();
@@ -232,8 +260,8 @@ export function walkTo(point: Point) {
   const { position, flat, view, panel, ready } = read();
   if (panel || !ready || (!flat && view !== "walk")) return;
   if (distance(position, point) < 0.18) return stop();
-  const path = pointRoute(layout, position, point);
-  if (path.length < 2) return notify("Choose open ground inside campus.");
+  const path = aroundGuides(pointRoute(layout, position, point), layout.guides);
+  if (path.length < 2) return notify("Choose open ground inside campus.", "warning");
   change({ arrival: false, destination: "", path, walking: true, toast: "" });
 }
 export function cameraCommand(command: CameraCommand, target?: string) {
@@ -269,16 +297,18 @@ export function locate(id: string) {
   switchView("map");
   cameraCommand("focus", id);
 }
+export const campusRoute = (position: Point, id: string) =>
+  aroundGuides(route(layout, position, id), layout.guides, id);
 export function navigate(id: string, walking = false) {
   const { position } = read();
   if (inRange(position, id)) {
     details(id);
     return;
   }
-  const path = route(layout, position, id);
+  const path = campusRoute(position, id);
   if (!path.length) {
     open(null);
-    notify("Move closer to a path to start navigation.");
+    notify("Move closer to a path to start navigation.", "warning");
     return;
   }
   if (!read().flat && read().view !== "walk") {
@@ -299,8 +329,10 @@ export function navigate(id: string, walking = false) {
     .then(async (res) => {
       if (!res.ok) return;
       const data = await res.json();
-      if (read().path === path && data.layout === layout.id && data.path.length > 1)
-        change({ path: data.path });
+      if (read().path === path && data.layout === layout.id && data.path.length > 1) {
+        const adjusted = aroundGuides(data.path, layout.guides, id);
+        if (adjusted.length > 1) change({ path: adjusted });
+      }
     })
     .catch(() => {})
     .finally(() => clearTimeout(timeout));
@@ -313,7 +345,7 @@ export function respawn() {
   if (!read().flat && read().view !== "walk") cameraCommand("focus", "entrance");
   open(null);
 }
-export function active(game: Game) {
+export function active(game: Pick<Game, "content" | "mission" | "visited">) {
   const mission =
     game.content.missions.find((m) => m.id === game.mission) ?? game.content.missions[0];
   const remaining = mission.steps.filter((id) => !game.visited.includes(id));

@@ -6,6 +6,8 @@ import {
   Map as MapIcon,
   Menu,
   Search,
+  Sparkles,
+  Mouse,
   Plus,
   Minus,
   RotateCw,
@@ -17,6 +19,7 @@ import {
   Play,
   X,
 } from "@/components/Icons";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   cameraCommand,
   change,
@@ -31,6 +34,31 @@ import { lengthOf } from "@world/navigation";
 import { Portrait } from "./Portrait";
 import { guideOrder } from "@/lib/guides";
 import { collection } from "@/lib/passport";
+import { timing } from "@/lib/motion";
+
+export function Toast() {
+  const toast = useGame((g) => g.panel ? "" : g.toast);
+  const reduced = useReducedMotion();
+  const tone = useGame((g) => g.tone);
+  return (
+    <AnimatePresence>
+      {toast && (
+        <motion.div
+          role="status"
+          className="toast"
+          data-tone={tone}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : timing.fade }}
+        >
+          {tone === "success" ? <CircleCheck /> : <Sparkles />}
+          {toast}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export function Modes() {
   const view = useGame((g) => g.view);
@@ -52,7 +80,7 @@ export function Modes() {
   );
 }
 export default function ExplorerTools() {
-  const { view, labels, destination, path, toast, content, visited, stamps } = useGame();
+  const { view, labels, destination, path, content, visited, stamps } = useGame();
   const { earned, ready } = collection(content, visited, stamps);
   const aerial = view === "aerial";
   const name = content.places.find((p) => p.id === destination)?.name;
@@ -73,7 +101,7 @@ export default function ExplorerTools() {
         <button className="atlas-search" onClick={() => open("search")} aria-label="Search campus">
           <img src="/snsu-seal.png" alt="SNSU seal" width="32" height="32" />
           <Search />
-          <span>Building or office</span>
+          <span>Search campus</span>
           <kbd>/</kbd>
         </button>
       </div>
@@ -169,14 +197,11 @@ export default function ExplorerTools() {
       )}
       {!destination && (
         <div className="atlas-hint">
+          <Mouse />
           {aerial ? "Drag to orbit · Shift + drag to pan" : "Drag to pan · Scroll to zoom"}
         </div>
       )}
-      {toast && (
-        <div role="status" className="toast">
-          {toast}
-        </div>
-      )}
+      <Toast />
       <Modes />
     </div>
   );

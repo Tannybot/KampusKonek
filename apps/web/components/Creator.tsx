@@ -1,5 +1,6 @@
 "use client";
-import { Component, useRef, useState, type ReactNode } from "react";
+import { Component, useCallback, useRef, useState, type ReactNode } from "react";
+import { preload } from "react-dom";
 import dynamic from "next/dynamic";
 import {
   ArrowRight,
@@ -7,23 +8,21 @@ import {
   Wave,
   Scan,
   Expand,
-  BookOpen,
+  Sparkles,
   Check,
   ChevronLeft,
   ChevronRight,
-  Compass,
   Dices,
   Footprints,
-  Leaf,
-  Palette,
   PersonStanding,
   Shirt,
   Smile,
-  Users,
+  UserRoundPen,
   Zap,
   X,
 } from "./Icons";
 import { finishCharacter, useGame } from "@/lib/game";
+import { TraitIcon } from "./TraitIcon";
 import {
   accessories,
   builds,
@@ -36,12 +35,12 @@ import {
   randomLook,
   skinColors,
   uniform,
+  studentFile,
   students,
   type Character,
 } from "@/lib/character";
 
 const FittingRoom = dynamic(() => import("@/scene/FittingRoom"), { ssr: false });
-const icons = [Compass, Users, Palette, Zap, BookOpen, Leaf];
 class PreviewBoundary extends Component<{ fallback: ReactNode; children: ReactNode }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -199,7 +198,7 @@ function Stepper({
         >
           <ChevronLeft />
         </button>
-        <span>{items[index]}</span>
+        <span key={index}>{items[index]}</span>
         <button
           type="button"
           aria-label={"Next " + label.toLowerCase()}
@@ -246,10 +245,14 @@ export default function Creator() {
   const { character, flat, holder, saveFailed } = useGame();
   const [look, setLook] = useState(character ?? preset(0)),
     [nickname, setName] = useState(holder);
+  const angle = useRef(-0.22);
   const [style, setStyle] = useState(false),
-    [angle, rotate] = useState(-0.22),
     [speed, pace] = useState(0);
   const [close, setClose] = useState(false);
+  const [previewReady, setPreviewReady] = useState(false);
+  const showPreview = useCallback(() => setPreviewReady(true), []);
+  // Fetch the selected GLB while the browser loads the 3D renderer.
+  if (!flat) preload(studentFile(look.student), { as: "fetch", crossOrigin: "anonymous" });
   const [palette, setPalette] = useState(0);
   const drag = useRef<number | null>(null);
   const change = (key: keyof Character) => (value: number) =>
@@ -282,7 +285,7 @@ export default function Creator() {
                 return;
               const dx = e.clientX - drag.current;
               drag.current = e.clientX;
-              rotate((a) => a + dx * 0.013);
+              angle.current += dx * 0.013;
             }}
             onLostPointerCapture={() => (drag.current = null)}
           >
@@ -290,7 +293,11 @@ export default function Creator() {
               fallback
             ) : (
               <PreviewBoundary fallback={fallback}>
+                {!previewReady && (
+                  <span role="status" className="preview-loading glass">Loading character…</span>
+                )}
                 <FittingRoom
+                  onReady={showPreview}
                   character={look}
                   angle={angle}
                   speed={Math.max(0, speed)}
@@ -314,14 +321,14 @@ export default function Creator() {
               <button
                 className="turn-left glass"
                 aria-label="Rotate left"
-                onClick={() => rotate((a) => a - Math.PI / 4)}
+                onClick={() => (angle.current -= Math.PI / 4)}
               >
                 <ChevronLeft />
               </button>
               <button
                 className="turn-right glass"
                 aria-label="Rotate right"
-                onClick={() => rotate((a) => a + Math.PI / 4)}
+                onClick={() => (angle.current += Math.PI / 4)}
               >
                 <ChevronRight />
               </button>
@@ -347,6 +354,7 @@ export default function Creator() {
         </section>
         <section className="char-panel">
           <div className="char-title">
+            <Sparkles />
             <h1>{character ? "Edit" : "Create"} your character</h1>
             {character && (
               <button
@@ -371,7 +379,7 @@ export default function Creator() {
                     hair: i,
                     accessory: 0,
                   }));
-                  rotate(-0.22);
+                  angle.current = -0.22;
                   pace(0);
                   setPalette(0);
                 }}
@@ -392,25 +400,24 @@ export default function Creator() {
               Style
             </button>
           </nav>
-          <div className="char-options">
+          <div className="char-options" key={style ? "style" : "traits"}>
             {!style ? (
               <>
                 <div className="trait-grid">
                   {personalities.map((p, i) => {
-                    const Icon = icons[i],
-                      selected = i === look.personality;
+                    const selected = i === look.personality;
                     return (
                       <button
                         key={p.name}
                         aria-pressed={selected}
                         onClick={() => {
                           setLook((c) => preset(i, c));
-                          rotate(-0.22);
+                          angle.current = -0.22;
                           pace(0);
                         }}
                       >
                         <span>
-                          <Icon />
+                          <TraitIcon index={i} />
                         </span>
                         {p.name}
                         {selected && (
@@ -498,6 +505,7 @@ export default function Creator() {
           {!style && (
             <label className="char-name">
               <span>Nickname</span>
+              <UserRoundPen size={20} />
               <input
                 placeholder="Nickname (optional)"
                 autoComplete="off"

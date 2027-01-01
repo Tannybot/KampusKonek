@@ -25,6 +25,60 @@ export function colliders(map: Layout): Rect[] {
   ];
 }
 export const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// Combined personal space of the two dressed rigs. Use the same boundary
+// for manual motion, the planar fallback and automatic paths.
+export const guideGap = 0.6;
+type Guide = { at: Point; id: string };
+export function slidePastGuides(from: Point, to: Point, guides: Guide[]) {
+  for (const { at } of guides) {
+    if (distance(to, at) >= guideGap) continue;
+    const len = distance(from, at);
+    if (!len) continue;
+    const nx = (from[0] - at[0]) / len,
+      nz = (from[1] - at[1]) / len;
+    const inward = guideGap - (to[0] - at[0]) * nx - (to[1] - at[1]) * nz;
+    to = [to[0] + inward * nx, to[1] + inward * nz];
+  }
+  return to;
+}
+
+// Guide nodes are leaves on the campus graph. A free walk or a projection
+// onto an edge can still cross a guide. Join the two tangents with a short
+// arc inside the clear ground surrounding each meeting point.
+export function aroundGuides(path: Point[], guides: Guide[], destination = "") {
+  if (path.length < 2) return path;
+  const result = [path[0]];
+  const radius = guideGap + 0.06;
+  for (let i = 1; i < path.length; i++) {
+    const end = path[i];
+    const last = i === path.length - 1;
+    if (!last && guides.some(({ at }) => distance(at, end) < guideGap)) continue;
+    const origin = result[result.length - 1];
+    if (distance(origin, end) < 0.001) continue;
+    const crossings = guides.filter(({ at }) => distance(at, project(at, origin, end)) < guideGap);
+    crossings.sort((a, b) => distance(origin, a.at) - distance(origin, b.at));
+    for (const { at, id } of crossings) {
+      const start = result[result.length - 1];
+      if (last && destination === id) continue; // Stops at conversation distance.
+      if (distance(at, project(at, start, end)) >= guideGap) continue;
+      if (distance(end, at) < guideGap) return [];
+      const angle = (p: Point) => Math.atan2(p[1] - at[1], p[0] - at[0]);
+      const tangent = (p: Point) => Math.acos(Math.min(1, radius / distance(p, at)));
+      const delta = angle(end) - angle(start);
+      const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+      const first = angle(start) + Math.sign(turn) * tangent(start);
+      const arc = Math.sign(turn) * Math.max(0, Math.abs(turn) - tangent(start) - tangent(end));
+      const steps = Math.max(1, Math.ceil(Math.abs(arc) / 0.65));
+      for (let n = 0; n <= steps; n++) {
+        const a = first + (arc * n) / steps;
+        const p = [at[0] + radius * Math.cos(a), at[1] + radius * Math.sin(a)];
+        if (distance(p, result[result.length - 1]) > 0.01) result.push(p);
+      }
+    }
+    if (distance(result[result.length - 1], end) > 0.001) result.push(end);
+  }
+  return result;
+}
 export const inside = ([x, z]: Point, [cx, cz, w, d]: Rect, r = 0) =>
   Math.abs(cx - x) < w / 2 + r && Math.abs(cz - z) < d / 2 + r;
 export function project(p: Point, a: Point, b: Point) {

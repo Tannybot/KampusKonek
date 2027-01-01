@@ -2,14 +2,17 @@ import { useState } from "react";
 import Passport from "./Passport";
 import { PassportStamp } from "./PassportStamp";
 import { progress } from "@/lib/passport";
+import { timing } from "@/lib/motion";
 import { Portrait } from "./Portrait";
-import { guideOrder } from "@/lib/guides";
-import { BookOpen, Map, Settings2, Users, Compass, View } from "./Icons";
+import { guideOrder, looks } from "@/lib/guides";
+import { BookOpen, Map, Settings2, Users, Compass, View, School, Wave, CircleCheck } from "./Icons";
 import { editCharacter, locate, switchView } from "@/lib/game";
 import * as Dialog from "@radix-ui/react-dialog";
-import { motion } from "motion/react";
+import { motion, useIsPresent, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
+  RotateCw,
+  Tags,
   UserRoundPen,
   ArrowUpRight,
   Check,
@@ -25,6 +28,7 @@ import {
 } from "./Icons";
 import {
   active,
+  campusRoute,
   planNumber,
   travelTime,
   change,
@@ -41,8 +45,7 @@ import {
   type Panel,
   type Quality,
 } from "@/lib/game";
-import layout from "@world/layout.json";
-import { route, lengthOf } from "@world/navigation";
+import { lengthOf } from "@world/navigation";
 import CampusMap from "./Map";
 import { Button } from "./ui/button";
 
@@ -56,6 +59,10 @@ const titles = {
   missions: "Campus passport",
   settings: "Settings",
   help: "Controls",
+};
+const symbols = {
+  map: Map, guides: Users, menu: School, directory: BookOpen, search: Search,
+  place: MapPin, missions: BookMarked, settings: Settings2, help: Compass,
 };
 function Directory({ map = false }: { map?: boolean }) {
   const { content, visited, panel } = useGame();
@@ -94,7 +101,7 @@ function Directory({ map = false }: { map?: boolean }) {
       <div className="listing">
         {(!guide || q) &&
           results.map(({ name, category, id }) => (
-            <button className="row" key={id} onClick={() => details(id)}>
+            <button className="row" data-category={category} key={id} onClick={() => details(id)}>
               {isGuide(id) ? (
                 <Portrait id={id} />
               ) : (
@@ -148,7 +155,12 @@ function GuidePanel() {
       </div>
       <div className="guide-roster">
         {people.map((p) => (
-          <button key={p.id} className="guide-row" onClick={() => details(p.id)}>
+          <button
+            key={p.id}
+            className="guide-row"
+            style={{ "--tint": looks[p.id].tint } as React.CSSProperties}
+            onClick={() => details(p.id)}
+          >
             <span className="guide-sprite">
               <Portrait id={p.id} />
               {visited.includes(p.id) && (
@@ -182,7 +194,7 @@ function MainMenu() {
   const { flat, unavailable } = useGame();
   return (
     <>
-      <button className="row" onClick={editCharacter}>
+      <button className="row" data-section="character" onClick={editCharacter}>
         <span className="thumb">
           <UserRoundPen />
         </span>
@@ -199,7 +211,7 @@ function MainMenu() {
           ["help", "Controls", Compass],
         ] as const
       ).map(([panel, name, Icon]) => (
-        <button key={panel} className="row" onClick={() => open(panel)}>
+        <button key={panel} className="row" data-section={panel} onClick={() => open(panel)}>
           <span className="thumb">
             <Icon />
           </span>
@@ -208,7 +220,7 @@ function MainMenu() {
         </button>
       ))}
       {!unavailable && (
-        <button className="row" onClick={() => switchView(flat ? "map" : "2d")}>
+        <button className="row" data-section="map" onClick={() => switchView(flat ? "map" : "2d")}>
           <span className="thumb">
             <View />
           </span>
@@ -224,7 +236,8 @@ function Place({ passport }: { passport: (id: string) => void }) {
     { position, selected, content } = g;
   const place = content.places.find((p) => p.id === selected)!;
   const here = inRange(position, selected);
-  const path = route(layout, position, selected);
+  const [discovery] = useState(here && g.tone === "success" ? g.toast : "");
+  const path = campusRoute(position, selected);
   const { mission, next } = active(g);
   const [checkpoint, ...shared] = here
     ? [mission, ...content.missions.filter((m) => m !== mission)].filter(
@@ -234,6 +247,9 @@ function Place({ passport }: { passport: (id: string) => void }) {
   const checkIn = checkpoint && progress(checkpoint, g.visited, g.stamps);
   return (
     <div className="details">
+      {discovery && (
+        <div role="status" className="discovery"><CircleCheck />{discovery}</div>
+      )}
       {isGuide(selected) && <Portrait id={selected} />}
       <div className="subtitle">
         {place.category} ·{" "}
@@ -321,8 +337,8 @@ function Settings() {
   const { flat, quality, showMarkers, unavailable, view } = useGame();
   return (
     <>
-      <button className="row" onClick={editCharacter}>
-        <UserRoundPen />
+      <button className="row" data-section="character" onClick={editCharacter}>
+        <span className="thumb"><UserRoundPen /></span>
         Edit character
         <ChevronRight />
       </button>
@@ -365,42 +381,48 @@ function Settings() {
           </div>
           <button
             className="row"
+            aria-pressed={showMarkers}
             onClick={() => {
               change({ showMarkers: !showMarkers });
               save();
             }}
           >
+            <span className="thumb"><Tags /></span>
             Walk markers<em>{showMarkers ? "On" : "Off"}</em>
           </button>
         </>
       )}
-      <button className="row" onClick={() => open("guides")}>
+      <button className="row" data-section="guides" onClick={() => open("guides")}>
+        <span className="thumb"><Users /></span>
         Meet the guides
-        <Users />
+        <ChevronRight />
       </button>
-      <button className="row" onClick={() => open("help")}>
+      <button className="row" data-section="help" onClick={() => open("help")}>
+        <span className="thumb"><Compass /></span>
         Controls &amp; help
         <ChevronRight />
       </button>
-      <button className="row" onClick={respawn}>
+      <button className="row" data-section="map" onClick={respawn}>
+        <span className="thumb"><RotateCw /></span>
         Return to start
         <ChevronRight />
       </button>
     </>
   );
 }
-export default function Panels() {
-  const panel = useGame((s) => s.panel),
-    selected = useGame((s) => s.selected);
+export default function Panels({ panel }: { panel: NonNullable<Panel> }) {
+  const selected = useGame((s) => s.selected);
+  const reduced = useReducedMotion();
+  const present = useIsPresent();
+  const Icon = panel === "place" && isGuide(selected) ? Wave : symbols[panel];
   const [previous, setPrevious] = useState<Panel>(null);
   const [page, setPage] = useState("");
-  if (!panel) return null;
   const name =
     panel === "place" ? read().content.places.find((p) => p.id === selected)?.name : titles[panel];
   const wide = panel === "map";
   return (
     <Dialog.Root
-      open
+      open={present}
       onOpenChange={(v) => {
         if (!v) {
           open(null);
@@ -408,8 +430,16 @@ export default function Panels() {
         }
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="veil" />
+      <Dialog.Portal forceMount>
+        <Dialog.Overlay asChild>
+          <motion.div
+            className="veil"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0 : timing.exit }}
+          />
+        </Dialog.Overlay>
         <Dialog.Content
           asChild
           aria-describedby={undefined}
@@ -418,11 +448,14 @@ export default function Panels() {
           }}
         >
           <motion.section
+            inert={!present}
+            aria-hidden={!present || undefined}
             className={"panel " + (wide ? "wide" : panel === "missions" ? "passport" : "")}
             data-panel={panel}
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.17 }}
+            exit={{ opacity: 0, y: 8, transition: { duration: reduced ? 0 : timing.exit } }}
+            transition={{ opacity: { duration: reduced ? 0 : timing.fade }, y: timing.sheet }}
             onClickCapture={() => {
               if (panel !== "place" && panel !== "help") setPrevious(panel);
             }}
@@ -437,6 +470,7 @@ export default function Panels() {
                       <ArrowLeft />
                     </button>
                   )}
+                  <span key={panel} className="panel-icon"><Icon /></span>
                   <Dialog.Title>{name}</Dialog.Title>
                   <Dialog.Close aria-label="Close">
                     <X />
@@ -453,6 +487,7 @@ export default function Panels() {
                   {panel === "guides" && <GuidePanel />}
                   {panel === "place" && (
                     <Place
+                      key={selected}
                       passport={(id) => {
                         setPage(id);
                         open("missions");
@@ -463,41 +498,48 @@ export default function Panels() {
 
                   {panel === "settings" && <Settings />}
                   {panel === "help" && (
-                    <>
+                    <div className="control-guide">
+                      <div className="shortcuts">
+                        <span><kbd>M</kbd> Plan</span>
+                        <span><kbd>P</kbd> Passport</span>
+                        <span><kbd>I</kbd> Directory</span>
+                        <span><kbd>/</kbd> Search</span>
+                      </div>
+                      <h3><Footprints /> Move</h3>
                       <p>
-                        Map opens a 3D overview. Drag to pan and pinch or scroll to zoom. In Aerial,
-                        drag to orbit and tilt. Pan with two fingers or Shift and drag. The compass
-                        aligns to the top of the plan.
+                        Click or tap open ground in Walk or 2D. For manual control, use WASD, the
+                        arrow keys or the joystick. Drag near the joystick to move it under your
+                        thumb. Hold Shift or the footprints to run.
                       </p>
+                      <h3><View /> Look around</h3>
                       <p>
-                        In Walk, click or tap the ground to walk there. Drag to look around, scroll
-                        to zoom and press R to center the camera. You can also tap open ground on
-                        the 2D map.
+                        Drag the scene or press J and L to turn. Scroll to zoom and press R to
+                        center the camera.
                       </p>
+                      <h3><Map /> Map and aerial views</h3>
                       <p>
-                        Move with the arrow keys, WASD or the joystick. On a phone, drag the stick
-                        or start a drag in the open space around it to place it under your thumb.
-                        Hold Shift or the footprints to run. Turn the camera with J and L.
+                        Drag to pan in Map or orbit and tilt in Aerial. In Aerial, pan with two
+                        fingers or Shift and drag. Pinch or scroll to zoom. The compass aligns
+                        with the plan, where 0° points to the top.
                       </p>
+                      <h3><Wave /> Explore a stop</h3>
                       <p>
-                        On a standard gamepad, move with the left stick and look with the right.
-                        Hold the right trigger to run and press the bottom face button to interact.
+                        Choose Navigate for a trail or Walk here to move automatically. Manual
+                        movement pauses auto walk. Press E or tap the prompt at a stop to check in.
                       </p>
+                      <h3><BookMarked /> Collect stamps</h3>
                       <p>
-                        Press E or tap the prompt near a stop to discover it. Choose Navigate for a
-                        trail or Walk here to move automatically. Moving manually pauses the walk.
+                        Start a mission in your passport. Collect field notes at each stop, then
+                        drag the stamp onto your answer or select a choice. Progress stays on this
+                        device.
                       </p>
+                      <h3><Compass /> Gamepad</h3>
                       <p>
-                        Headings follow the plan. 0° points to the top of the image. Auto walk times
-                        describe the simulation. Confirm actual entrances and routes on campus.
+                        Move with the left stick and look with the right. Hold the right trigger
+                        to run and press the bottom face button to interact.
                       </p>
-                      <p>
-                        Open your passport to start a mission. Collect field notes at every stop.
-                        Drag the stamp onto your answer or select a choice to finish the challenge.
-                        Your passport stays on this device.
-                      </p>
-                      <p>M · Campus plan　 P · Passport　 I · Directory　 / · Search</p>
-                    </>
+                      <p>Walk times apply to the simulation. Confirm actual entrances and routes on campus.</p>
+                    </div>
                   )}
                   <footer>Based on the SNSU plan · Virtual routes only</footer>
                 </div>

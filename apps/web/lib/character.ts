@@ -18,6 +18,8 @@ export const outfits = [
 ];
 export const uniform = outfits.indexOf("SNSU uniform");
 export const students = ["Male", "Female"];
+export const studentFile = (student: number) =>
+  student ? "/students/female.glb" : "/students/male.glb";
 export const accessories = ["None", "Glasses", "Headphones", "Cap"];
 export const builds = ["Classic", "Petite", "Tall", "Broad"];
 export const skinColors = ["#ffdab6", "#f8ba8a", "#e49a66", "#c67e50", "#965631", "#66351f"];

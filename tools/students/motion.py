@@ -18,6 +18,8 @@ def skeleton(model):
     bone("Neck", "Chest", (0, 1.46, 0))
     bone("Head", "Neck", (0, 1.55, 0.006))
     bone("Eyes", "Head", (0, 1.612, 0.088))
+    bone("Brows", "Head", (0, 1.644, 0.083))
+    bone("Smile", "Head", (0, 1.542, 0.09))
     bone("Tail", "Head", (0, 1.589, -0.104))
     bone("Badge", "Chest", (0, 1.171, 0.15))
     for s, side in SIDES:
@@ -76,18 +78,28 @@ def clip(model, name, duration, steps, *, moving=False, run=False, turn=0, greet
         breath = sin(a) if not moving else 0
         shift = sin(a) * 0.009 if not moving else cos(a) * 0.016
         lean = turn * sin(pi * u) ** 2
-        wave = sin(pi * u) ** 2 if greet else 0
+        # Raise, hold through two wrist arcs and settle. Keep the greeting
+        # readable even if the interaction ends before the clip does.
+        wave = sin(pi * min(1, min(u, 1 - u) / 0.32) / 2) ** 2 if greet else 0
         if run:
             height = 0.804 + 0.065 * cycle**2
         elif moving:
             height = 0.875 - 0.041 * cycle**2
         else:
-            height = HIP - 0.007 - 0.002 * cos(a)
+            height = HIP - 0.008 - 0.003 * cos(a)
         tracks["Hips", "translation"].append([shift, height, 0])
 
         def rotate(j, x=0, y=0, z=0):
             tracks[j, "rotation"].append([x, y, z])
 
+        # Lift the eyebrows on recognition, then relax into a wider smile.
+        # The corner weights keep the center of the lip on the face.
+        for feature, delta in [
+            ("Brows", 0.0013 * breath + wave * (0.004 + 0.002 * sin(a))),
+            ("Smile", 0.0007 * breath + 0.0038 * wave),
+        ]:
+            offset = model.joints[feature][1] - model.joints["Head"][1]
+            tracks[feature, "translation"].append(offset + [0, delta, 0])
         rotate("Hips", 0, -0.065 * cycle, -0.012 * cos(a) if moving else 0)
         rotate(
             "Spine",
@@ -97,20 +109,20 @@ def clip(model, name, duration, steps, *, moving=False, run=False, turn=0, greet
         )
         rotate(
             "Chest",
-            -0.013 * breath,
+            -0.032 * breath,
             0.116 * cycle + 0.13 * lean + 0.075 * wave,
             -0.014 * breath - 0.02 * lean,
         )
         rotate("Neck", -0.032 * int(moving), -0.047 * cycle + 0.08 * lean)
         rotate(
             "Head",
-            0.022 * breath - 0.085 * int(run) + 0.085 * wave,
+            0.028 * breath - 0.085 * int(run) + wave * (0.046 + 0.046 * sin(2*a)),
             -0.073 * cycle + 0.095 * breath + 0.19 * lean,
             0.025 * breath + 0.043 * wave + 0.041 * lean,
         )
         rotate(
             "Tail",
-            0.04 * breath + (0.21 - 0.095 * sin(2 * a - 0.4) if moving else 0),
+            0.031 * breath + (0.24 - 0.09 * sin(2 * a - 0.4) if moving else 0),
             0,
             0.09 * cycle - 0.04 * breath,
         )
@@ -122,9 +134,16 @@ def clip(model, name, duration, steps, *, moving=False, run=False, turn=0, greet
         )
         for s, side in SIDES:
             if moving:
-                forward, lift, pitch = (RUN if run else WALK)(
-                    (u + (0.5 if s < 0 else 0)) % 1
-                )
+                phase = (u + (0.5 if s < 0 else 0)) % 1
+                forward, lift, pitch = (RUN if run else WALK)(phase)
+                # Linear stance in world space, compensating the hip twist.
+                # Ease back onto the spline during toe-off and heel strike.
+                contact = 0.09 if run else 0.16
+                k = np.clip((contact + 0.062 - abs(phase - 0.5)) / 0.062, 0, 1)
+                planted = (0.5 - phase) * (2.88 if run else 1.6) - s * 0.0061 * cycle
+                forward += (planted - forward) * k * k * (3 - 2 * k)
+                pitch *= 1 - k
+                lift *= 1 - k
             else:
                 forward, lift, pitch = s * 0.05, 0, 0
             drop = height - ANKLE - max(0, lift)
@@ -139,12 +158,12 @@ def clip(model, name, duration, steps, *, moving=False, run=False, turn=0, greet
             rotate(
                 "UpperArm" + side,
                 0.118
-                + cycle * s * (0.70 if run else 0.48)
+                + sin(a - 0.12) * int(moving) * s * (0.69 if run else 0.45)
                 + 0.021 * breath
-                - 0.52 * w
+                - 0.49 * w
                 + 0.052 * s * int(not moving),
                 w * 0.31,
-                s * (0.035 + 0.015 * breath + 0.065 * int(run) + w * 1.35),
+                s * (0.035 + 0.015 * breath + 0.065 * int(run) + w * 1.16),
             )
             rotate(
                 "Forearm" + side,
@@ -153,13 +172,13 @@ def clip(model, name, duration, steps, *, moving=False, run=False, turn=0, greet
                 - 0.063 * s * cycle
                 - 0.25 * w,
                 0,
-                s * (w * (1.21 + 0.24 * sin(4 * a)) - 0.04),
+                s * (w * (1.61 + 0.19 * sin(4 * a)) - 0.04),
             )
             rotate(
                 "Hand" + side,
                 0.075 * cos(a) * int(moving),
-                -s * (0.14 + 1.19 * w),
-                s * w * 0.24 * sin(5 * a),
+                -s * (0.14 + 1.34 * w),
+                s * w * 0.28 * sin(4 * a - 0.65),
             )
     model.clips[name] = (np.linspace(0, duration, steps + 1), tracks)
 

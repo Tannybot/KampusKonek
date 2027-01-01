@@ -1,10 +1,12 @@
 "use client";
 import { Component, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { change, editCharacter, ids, open, restore, useGame, type Content } from "@/lib/game";
 import Creator from "@/components/Creator";
 import { controls } from "@/lib/controller";
+import { timing } from "@/lib/motion";
 import Hud from "@/components/Hud";
 import Panels from "@/components/Panels";
 import CampusMap from "@/components/Map";
@@ -28,7 +30,8 @@ function Explorer() {
     creating = useGame((s) => !s.character || s.editing),
     flat = useGame((s) => s.flat),
     ready = useGame((s) => s.ready),
-    panelOpen = useGame((s) => !!s.panel);
+    panel = useGame((s) => s.panel);
+  const reduced = useReducedMotion();
   const { data } = useQuery<Content>({
     queryKey: ["content"],
     retry: false,
@@ -81,21 +84,31 @@ function Explorer() {
         ) : (
           <SafeView>{view === "walk" ? <World /> : <Overview />}</SafeView>
         ))}
-      {!ready && (
-        <div className="loading">
-          <img src="/snsu-seal.png" alt="SNSU seal" width="88" height="88" />
-          <h1>KampusKonek</h1>
-          <p>Explore. Discover. Connect. Belong.</p>
-          <div />
-          <button onClick={() => change({ flat: true })}>Open 2D map</button>
-        </div>
-      )}
       {mounted && ready && (
         <>
           <Hud />
-          {panelOpen && <Panels />}
+          <AnimatePresence>
+            {panel && <Panels panel={panel} />}
+          </AnimatePresence>
         </>
       )}
+      <AnimatePresence initial={false}>
+        {!ready && (
+          <motion.div
+            className="loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0 : timing.screen }}
+          >
+            <img src="/snsu-seal.png" alt="SNSU seal" width="88" height="88" />
+            <h1>Kampus<span>Konek</span></h1>
+            <p>Explore. Discover. Connect. Belong.</p>
+            <div role="progressbar" aria-label="Loading campus" />
+            <button onClick={() => change({ flat: true })}>Open 2D map</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }
@@ -103,7 +116,9 @@ export default function Home() {
   const [client] = useState(() => new QueryClient());
   return (
     <QueryClientProvider client={client}>
-      <Explorer />
+      <MotionConfig reducedMotion="user">
+        <Explorer />
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

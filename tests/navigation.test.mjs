@@ -3,15 +3,44 @@ import assert from "node:assert/strict";
 import {
   clear,
   colliders,
+  aroundGuides,
   distance,
+  guideGap,
   inside,
   onSite,
   lengthOf,
   pointRoute,
+  project,
   route,
+  slidePastGuides,
 } from "../packages/world/navigation.ts";
 import layout from "../packages/world/layout.json" with { type: "json" };
 import content from "../packages/world/content.json" with { type: "json" };
+test("manual and automatic movement respect all seven guide footprints", () => {
+  const blocks = colliders(layout);
+  for (const {
+    at: [x, z],
+    id,
+  } of layout.guides) {
+    const from = [x - 0.7, z],
+      to = [x + 0.7, z];
+    const stopped = slidePastGuides(from, [x - 0.3, z], layout.guides);
+    assert.ok(Math.abs(distance(stopped, [x, z]) - guideGap) < 1e-6);
+    const sliding = slidePastGuides(stopped, [x - 0.42, z + 0.11], layout.guides);
+    assert.ok(sliding[1] > stopped[1] && distance(sliding, [x, z]) >= guideGap);
+    for (const end of [to, [x + 0.7, z + 0.1], [x + 0.1, z - 0.65]]) {
+      const path = aroundGuides([from, end], layout.guides);
+      assert.deepEqual(path.at(-1), end);
+      for (let i = 1; i < path.length; i++) {
+        assert.ok(clear(path[i - 1], path[i], blocks, 0.29), id);
+        const nearest = project([x, z], path[i - 1], path[i]);
+        assert.ok(distance(nearest, [x, z]) >= guideGap - 1e-6, id);
+      }
+    }
+    assert.deepEqual(aroundGuides([from, [x, z]], layout.guides), []);
+    assert.deepEqual(aroundGuides([from, [x, z]], layout.guides, id), [from, [x, z]]);
+  }
+});
 test("all destinations are reachable by collision-free paths", () => {
   const blocks = colliders(layout);
   for (const origin of [layout.spawn, ...layout.nodes])

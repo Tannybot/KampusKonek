@@ -4,13 +4,10 @@
   right: env(safe-area-inset-right);
 }
 .hud {
-  --gold: #ffd34f;
-  --ink: #12342f;
-  --frost: rgb(255 255 255 / 92%);
-  --rim: 0 4px 16px #132f3a20, 0 1px 3px #172d2814;
   --quest-width: clamp(224px, 17.5vw, 15rem);
   pointer-events: none;
   z-index: 3;
+  animation: appear var(--normal) var(--out);
 }
 .walking-ui,
 .atlas-ui {
@@ -76,35 +73,30 @@
   text-overflow: ellipsis;
 }
 .pin-content {
-  background: rgb(255 255 255 / 95%);
-  padding: 0 10px 0 8px;
-  gap: 5px;
-  height: 1.75rem;
-  font-size: 0.75rem;
-  font-weight: 750;
+  padding: 3px 10px 3px 4px;
+  gap: 6px;
+  height: 1.95rem;
+  font-size: .775rem;
+  font-weight: 800;
   border-radius: 99px;
-  box-shadow: 0 2px 6px #0f382826;
-  transition:
-    transform 0.16s,
-    background-color 0.16s,
-    color 0.16s;
+  background: var(--paper);
+  box-shadow: 0 2px 0 #06383338, 0 3px 8px #0f382844;
+  transition: transform var(--normal) var(--spring), scale var(--slow) var(--spring),
+    background-color var(--fast), color var(--fast);
 }
 .pin-content .kk-icon {
-  color: #087e61;
+  background: var(--category, var(--object));
+  width: 1.45rem;
+  height: 1.45rem;
+  color: white;
+  padding: 3px;
+  border-radius: 50%;
   stroke-width: 2;
 }
-.atlas-pin[data-category="Academics"] .kk-icon {
-  color: #206bbf;
-}
-.atlas-pin:is([data-category="Learning resources"], [data-category="Meeting rooms"]) .kk-icon {
-  color: #9255c8;
-}
-.atlas-pin:is([data-category="Gate"], [data-category="Facilities"], [data-category="Dining"]) .kk-icon {
-  color: #be6209;
-}
-.atlas-pin:where([data-category="Student services"], [data-category="Student life"]) .kk-icon {
-  color: #c2403e;
-}
+[data-category="Academics"] { --category: var(--aerial); }
+:is([data-category="Learning resources"], [data-category="Meeting rooms"]) { --category: var(--info); }
+:is([data-category="Gate"], [data-category="Facilities"], [data-category="Dining"]) { --category: var(--walk); }
+:is([data-category="Student services"], [data-category="Student life"]) { --category: var(--guides); }
 .atlas-pin .portrait {
   height: 24px;
   width: 24px;
@@ -113,23 +105,44 @@
 .atlas-location:hover {
   background: transparent;
 }
-.atlas-pin:is(:hover, :focus-visible, .emphasized) .pin-content {
+.atlas-pin:focus-visible .pin-content {
   color: var(--on-accent);
   background: var(--accent);
 }
-.atlas-pin:is(:hover, :focus-visible, .emphasized) .kk-icon {
-  color: inherit;
+@media (hover: hover) {
+  .atlas-pin:hover .pin-content {
+    color: var(--on-accent);
+    background: var(--accent);
+    transform: translateY(-2px);
+  }
 }
-.atlas-pin:hover .pin-content {
-  transform: translateY(-2px);
+.atlas-pin.emphasized .pin-content {
+  background: var(--sunlight);
+  color: var(--forest);
+  animation: pop var(--slow) var(--spring);
 }
 .atlas-location span {
+  transition: scale var(--slow) var(--spring);
   width: 18px;
   height: 18px;
-  background: #2189ff;
+  background: var(--player);
   border-radius: 50%;
   border: 3px solid var(--surface);
   outline: 6px solid #2189ff38;
+  box-shadow: 0 1px 5px #114375a6;
+  position: relative;
+}
+.atlas-location span::after, .marker.target span::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid white;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: locate 1.6s ease-out 2;
+}
+@keyframes locate {
+  to { opacity: 0; transform: scale(1.6); }
 }
 .atlas-left,
 .atlas-menu,
@@ -162,12 +175,25 @@
   color: var(--ink);
 }
 .atlas-brand b {
-  color: #079269;
+  color: var(--gold);
   font-weight: inherit;
 }
+.hud .atlas-brand, .hud .identity {
+  background: var(--evergreen);
+  color: white;
+  box-shadow: var(--float);
+}
+.atlas-brand img, .identity img, .atlas-search img {
+  border-radius: 50%;
+  background: white;
+  padding: 1px;
+}
 .atlas-brand small {
-  font-size: 0.6875rem;
-  font-weight: 700;
+  font-size: .63rem;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #c6f4e4;
 }
 .hud .atlas-menu,
 .hud .atlas-search {
@@ -187,12 +213,13 @@
   border-radius: 99px;
 }
 .atlas-search span {
-  color: #506663;
+  color: var(--text-secondary);
 }
 .atlas-ui .kk-icon {
   width: 1.25rem;
   height: 1.25rem;
 }
+.atlas-search > svg, .tools .search svg { color: var(--directory); }
 .atlas-search img {
   display: none;
 }
@@ -225,16 +252,18 @@
   font-size: 0.875rem;
   font-weight: 800;
 }
+.atlas-actions .guide-invite {
+  background: #fff4ed;
+  color: #80334b;
+}
 .atlas-actions .passport-launch {
-  background: #09493c;
-  color: white;
-  border-color: #ffffff5c;
+  background: var(--sunlight);
+  color: var(--forest);
 }
-.passport-launch > svg {
-  color: var(--gold);
-}
-.atlas-actions .passport-launch:hover {
-  background: #075c47;
+.passport-launch > svg { --sun: white; }
+@media (hover: hover) {
+  .atlas-actions .passport-launch:hover { background: #ffe580; }
+  .atlas-actions .guide-invite:hover { background: #ffdfd5; }
 }
 .guide-invite span {
   display: flex;
@@ -250,7 +279,8 @@
 .passport-launch span {
   display: grid;
   place-items: center;
-  background: #ffffff26;
+  background: var(--forest);
+  color: white;
   border-radius: 99px;
   font-size: 11px;
   min-height: 25px;
@@ -268,6 +298,7 @@
   overflow: hidden;
 }
 .camera-tools > div {
+  color: var(--forest);
   padding: 2px;
   border-radius: 18px;
 }
@@ -277,6 +308,10 @@
 }
 .camera-tools button + button {
   border-top: 1px solid #13332a1a;
+}
+.camera-tools button[aria-pressed="true"] {
+  color: var(--map);
+  background: var(--selected);
 }
 .camera-tools button[aria-pressed="false"] {
   background: var(--muted);
@@ -311,6 +346,12 @@
   left: 50%;
   translate: -50% 0;
 }
+.hud .modes {
+  background: var(--evergreen);
+  color: white;
+  border: 2px solid #ffffffc9;
+  box-shadow: var(--lift);
+}
 .modes {
   width: 21.5rem;
   padding: 5px;
@@ -332,11 +373,21 @@
   height: 1.3125rem;
   stroke-width: 2;
 }
-.hud .modes button[aria-pressed="true"] {
-  background: linear-gradient(#ffdc67, #ffc33c);
-  color: #1d382d;
-  box-shadow: 0 2px 8px #93601d30;
+@media (hover: hover) {
+  .hud .modes button:hover { background: #ffffff1c; }
 }
+.hud .modes button:focus-visible { outline-color: white; outline-offset: 1px; }
+.hud .modes button[aria-pressed="true"] {
+  background: var(--sunlight);
+  color: var(--forest);
+  box-shadow: var(--button-depth);
+  --sun: #fff9cc;
+}
+.modes button[aria-pressed="true"] svg, .preview-dock [aria-pressed="true"] svg {
+  animation: pop var(--slow) var(--spring);
+}
+.hud .modes button:first-child[aria-pressed="false"] svg { color: #7bedd0; }
+.hud .modes button:last-child[aria-pressed="false"] svg { color: #9ddcff; }
 .atlas-hint {
   pointer-events: none;
   left: var(--edge);
@@ -346,23 +397,27 @@
   font-weight: 650;
   color: #36534a;
   padding: 8px 14px;
-  background: #ffffff88;
+  background: #fffef9d9;
   border: 0;
   box-shadow: none;
 }
 .route,
 .atlas-route {
+  border-radius: 18px;
+  animation: appear var(--normal) var(--out);
   padding: var(--s1) var(--s1) var(--s1) var(--s2);
   font-weight: 700;
   max-width: calc(100% - 2 * var(--edge));
 }
-.route button,
-.atlas-route button {
+.route > svg, .atlas-route > svg { color: var(--route); fill: var(--gold); }
+.route button, .atlas-route button {
+  flex-shrink: 0;
   border-radius: var(--curve);
 }
 .route button[aria-label="Auto walk"],
 .atlas-route button[aria-label="Auto walk"] {
-  background: var(--accent);
+  background: var(--jade);
+  box-shadow: var(--button-depth);
   color: var(--on-accent);
 }
 .route div,
@@ -386,6 +441,9 @@
 }
 .toast {
   top: calc(var(--top) + 160px);
+  background: var(--forest);
+  color: white;
+  border-color: #ffffff54;
   max-width: calc(100% - 2 * var(--edge));
   padding: var(--s2);
   font: var(--caption);
@@ -394,6 +452,9 @@
   text-align: center;
   width: max-content;
 }
+.toast[data-tone="success"] { background: var(--success); }
+.toast[data-tone="warning"] { background: var(--warning); }
+.toast svg { color: var(--gold); animation: pop var(--slow) var(--spring); }
 .identity {
   top: var(--top);
   left: var(--edge);
@@ -412,10 +473,10 @@
   font-weight: 850;
   letter-spacing: -1.1px;
   line-height: 1.2;
-  color: #102f2d;
+  color: white;
 }
 .identity h1 span {
-  color: #079269;
+  color: var(--gold);
 }
 .identity p {
   display: flex;
@@ -423,20 +484,11 @@
   align-items: center;
   gap: 7px;
   font-weight: 710;
-  color: #516b64;
+  color: #ccf6ec;
+  text-transform: uppercase;
   margin-top: 3px;
   font-size: 0.6875rem;
-  letter-spacing: 0.04px;
-}
-.identity p b {
-  font-size: 9px;
-  line-height: 15px;
-  letter-spacing: 0.12px;
-  color: #096348;
-  background: #d9f4e6;
-  border-radius: 5px;
-  padding: 0 5px;
-  font-weight: 800;
+  letter-spacing: .075em;
 }
 .hud .task {
   top: calc(var(--top) + 4.875rem);
@@ -449,14 +501,12 @@
   border: 0;
   text-align: left;
   gap: 6px;
-  background: linear-gradient(115deg, #063f37f5, #093d34dc);
+  background: linear-gradient(115deg, #143f3afc, #062e30ec);
   border-radius: 18px;
-  backdrop-filter: blur(14px);
+  border-left: 4px solid var(--gold);
   color: white;
-  box-shadow:
-    0 5px 18px #0f2a2638,
-    inset 0 0 0 1px #ffffff30;
-  padding: 12px 15px;
+  box-shadow: var(--float);
+  padding: 12px 14px;
 }
 .quest-title,
 .meter {
@@ -480,6 +530,10 @@
   opacity: 0.85;
 }
 .task strong {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   font-size: 0.9375rem;
   line-height: 1.35;
   letter-spacing: -0.33px;
@@ -491,12 +545,14 @@
 }
 .meter i {
   flex: 1;
-  height: 5px;
-  background: #ffffff3b;
+  height: 6px;
+  background: #ffffff45;
   border-radius: 6px;
 }
 .meter i.filled {
-  background: var(--gold);
+  background: var(--sunlight);
+  transform-origin: left;
+  animation: fill-meter .45s var(--out);
 }
 .meter b {
   color: #f1fff9;
@@ -553,7 +609,8 @@
     transparent
   );
   color: white;
-  filter: drop-shadow(0 1px 2px #13373c99);
+  text-shadow: 0 1px 3px #103531;
+  background: linear-gradient(transparent, #123c4322 8%, #10343866 24%, #10343844 50%, transparent 81%);
 }
 .compass span {
   position: absolute;
@@ -591,7 +648,9 @@
   height: clamp(136px, min(13vw, 20dvh), 11.5rem);
   aspect-ratio: 1;
   padding: 5px;
-  box-shadow: 0 5px 20px #12362e3b;
+  box-shadow: var(--lift);
+  background: var(--forest);
+  border: 2px solid var(--paper);
 }
 .minimap .mapart {
   border-radius: 50%;
@@ -615,7 +674,7 @@
   border: 2px solid white;
 }
 .minimap i {
-  background: var(--frost);
+  background: var(--gold);
   box-shadow: var(--rim);
   right: 2px;
   bottom: 6px;
@@ -645,6 +704,10 @@
   color: #11644f;
   stroke-width: 2.1;
 }
+.dock button:first-child svg { color: var(--guides); }
+.flat-view + .hud .dock button:first-child svg { color: var(--map); }
+.dock button:nth-child(2) svg { color: var(--passport); }
+.dock button:last-child svg { color: var(--directory); }
 .route {
   top: calc(var(--top) + 72px);
 }
@@ -655,8 +718,9 @@
   max-width: calc(100% - 2 * var(--edge));
   padding: 8px 18px;
   border-radius: 20px;
-  background: var(--gold);
-  box-shadow: 0 4px 15px #162e2730;
+  background: var(--sunlight);
+  box-shadow: 0 0 0 2px #fff5c3, 0 4px 0 #db921e, var(--lift);
+  animation: appear var(--normal) var(--out);
   color: #1d382d;
   font-size: 0.875rem;
   font-weight: 800;
@@ -665,6 +729,7 @@
 .interact svg {
   width: 19px;
   height: 19px;
+  animation: pop var(--slow) var(--spring);
 }
 .interact kbd {
   background: #1f402f;
@@ -692,10 +757,10 @@
   width: 39px;
   height: 39px;
   border-radius: 50%;
-  background: #087459;
+  background: var(--object);
   border: 3px solid white;
   color: white;
-  transition: transform 0.18s;
+  transition: transform var(--normal), scale var(--slow) var(--spring);
 }
 .marker span:after {
   content: "";
@@ -720,14 +785,22 @@
 }
 .marker strong {
   font-weight: 850;
+  padding: 2px 8px;
+  background: #092e2cdb;
+  border-radius: 10px;
   color: white;
   text-shadow: 0 2px 3px #131d16, 0 0 8px #142117;
 }
 .marker:hover {
   background: transparent;
 }
-.marker:hover span {
-  transform: scale(1.08);
+.marker:active span,
+.marker:focus-visible:active span {
+  transform: scale(.9);
+  transition-duration: 65ms;
+}
+@media (hover: hover) {
+  .marker:hover span { transform: scale(1.08); }
 }
 .marker.portal-tag {
   flex-direction: row;
@@ -750,6 +823,10 @@
 }
 .portal-tag span:after {
   display: none;
+}
+.portal-tag strong, .street-guide strong {
+  padding: 0;
+  background: none;
 }
 .portal-tag strong {
   color: #12342f;
@@ -785,6 +862,21 @@
 .flat-view .plan-frame {
   height: 100%;
   width: min(100%, 76dvh);
+}
+@media (min-width: 801px) and (min-height: 561px) {
+  .flat-view .zoom-tools {
+    position: fixed;
+    right: var(--right);
+  }
+  .flat-view .plan-frame {
+    width: min(100% - 2 * (var(--edge) + 15rem + 8px), 76dvh);
+  }
+}
+@media (min-width: 801px) and (orientation: portrait) {
+  .flat-view {
+    padding-block: calc(var(--top) + 12rem) calc(var(--bottom) + 9rem);
+  }
+  .flat-view .plan-frame { width: min(100% - 164px, 76dvh); }
 }
 .mode-banner {
   padding: 0 var(--s2);
@@ -997,10 +1089,6 @@
     gap: 4px;
     margin-top: 1px;
   }
-  .identity p b {
-    font-size: 8px;
-    line-height: 13px;
-  }
   .tools .circle,
   .tools .search {
     width: 44px;
@@ -1179,7 +1267,7 @@
     touch-action: none;
     border: 2px solid #ffffffdf;
     box-shadow: 0 4px 12px #0f35272b;
-    background: #1037324f;
+    background: #0b3c3c73;
     color: white;
   }
   .joystick {
@@ -1190,22 +1278,43 @@
     left: min(100% - var(--radius), var(--radius) + min(5vw, 36px));
     top: calc(100% - var(--radius) - clamp(18px, 4dvh, 36px));
     translate: -50% -50%;
+    transition: background-color var(--fast), border-color var(--fast);
+  }
+  .joystick::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from -4deg, #ffffffcf 0 8deg, transparent 8deg 90deg);
+    mask-image: radial-gradient(closest-side, transparent 82%, black 85%);
+  }
+  .joystick[data-held] {
+    background: #0d514fa8;
+    border-color: var(--gold);
+  }
+  .joystick[data-held] span {
+    background: var(--sunlight);
+    scale: 1.06;
+    transition: background-color var(--fast), scale var(--fast);
   }
   .joystick span {
     width: 50%;
     aspect-ratio: 1;
     border-radius: 50%;
     background: #fffdf9ee;
+    transition: transform 125ms var(--out), background-color var(--fast), scale var(--normal) var(--spring);
     box-shadow: 0 2px 10px #162c2433;
   }
   .hud .run {
-    background: #113c32ae;
+    background: #073c38ce;
     bottom: calc(var(--bottom) + 88px);
     width: 56px;
     height: 56px;
   }
-  .hud .run:active {
-    background: #0e774e;
+  .hud .run:active, .hud .run[data-held] {
+    background: var(--sunlight);
+    color: var(--forest);
+    box-shadow: 0 0 0 5px #ffda565e;
   }
   .hud .interact kbd {
     display: none;
@@ -1243,6 +1352,7 @@
   }
 }
 @media (max-width: 420px) {
+  .atlas-pin .pin-content .kk-icon { width: 19px; height: 19px; }
   .atlas-pin .pin-content {
     font-size: 11px;
     height: 25px;
@@ -1424,6 +1534,7 @@
     padding: 9px;
   }
   .task strong {
+    display: block;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -1576,6 +1687,10 @@
   .walking-ui .modes svg {
     width: 19px;
     height: 19px;
+  }
+  .walking-ui .stick-zone {
+    width: min(104px, 100% - 2 * var(--edge) - 214px);
+    height: min(138px, 35%);
   }
   .walking-ui .run {
     width: 50px;
@@ -1801,4 +1916,32 @@
     left: 50%;
     top: var(--top);
   }
+}
+/* Keep motion inside each footprint so projected markers remain clear of controls. */
+.hud :is(.atlas-brand, .atlas-search, .atlas-menu, .atlas-actions button, .tools button, .minimap, .task) {
+  transition: scale var(--slow) var(--spring), box-shadow var(--normal), background-color var(--fast);
+}
+.hud :is(.atlas-brand, .atlas-search, .atlas-menu, .atlas-actions button, .tools button, .minimap, .task):active {
+  transition-duration: 75ms;
+}
+.hud :is(.camera-tools, .dock, .tools, .atlas-actions, .atlas-menu) button > svg,
+.hud .atlas-menu > svg, .minimap i, .task .quest-title svg:last-child {
+  transition: transform var(--slow) var(--spring);
+}
+@media (hover: hover) {
+  .hud :is(.atlas-brand, .atlas-search, .atlas-menu, .atlas-actions button, .tools button, .minimap, .task):hover {
+    box-shadow: var(--lift);
+  }
+  .hud :is(.camera-tools, .dock, .tools, .atlas-actions) button:hover > svg,
+  .hud .atlas-menu:hover > svg, .minimap:hover i { transform: translateY(-2px) scale(1.08); }
+  .task:hover .quest-title svg:last-child { transform: translateX(3px); }
+  .atlas-location:hover span { scale: 1.2; }
+}
+/* The parent transform positions each label in world space. Animate only its contents. */
+:is(.atlas-pin, .atlas-location, .marker):active > span {
+  scale: .92;
+  transition-duration: 75ms;
+}
+@media (pointer: coarse) {
+  .atlas-hint, .search kbd, .atlas-search kbd { display: none; }
 }
