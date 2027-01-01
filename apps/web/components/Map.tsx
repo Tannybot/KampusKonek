@@ -172,6 +172,7 @@ const Plan = memo(function Plan({ mini }: { mini: boolean }) {
 // Prefer moving a guide portrait away from a numbered building entrance.
 function planPins(radius: number) {
   const pins = Object.fromEntries(ids.map((id) => [id, [...at(id)]]));
+  if (!radius) return pins;
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i],
       a = pins[id];
@@ -214,6 +215,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
     : [center[0] - width / 2, center[1] - height / 2, width, height];
   const r = mini ? 1.49 : Math.min(2.8, 4 / zoom);
   const pins = useMemo(() => planPins(mini ? 0 : r), [mini, r]);
+  const routePoints = useMemo(() => path.map((p) => p.join(",")).join(" "), [path]);
   const anchor = useRef<number[] | null>(null);
   const dragged = useRef(false);
   const clamp = (p: number[], k: number) => [
@@ -286,7 +288,7 @@ export default function CampusMap({ mini = false }: { mini?: boolean }) {
         ["#fff8da", "var(--route)"].map((color, i) => (
           <polyline
             key={color}
-            points={path.map((p) => p.join(",")).join(" ")}
+            points={routePoints}
             stroke={color}
             strokeWidth={i ? 1.03 : 1.72}
             strokeLinecap="round"

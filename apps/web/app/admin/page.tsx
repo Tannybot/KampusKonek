@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -14,10 +14,11 @@ import {
 } from "@/components/Icons";
 import { Button } from "@/components/ui/button";
 import { Portrait } from "@/components/Portrait";
-import { isGuide, type Content } from "@/lib/game";
+import { isGuide, parseContent, type PublishedContent as Data } from "@/lib/content";
 import "./admin.css";
-type Data = Content & { revision: number };
+
 export default function Admin() {
+  const currentRequest = useRef<AbortController | null>(null);
   const [key, setKey] = useState(""),
     [data, setData] = useState<Data>(),
     [selected, select] = useState("entrance");
@@ -33,32 +34,44 @@ export default function Admin() {
   function steps(next: string[]) {
     edit({ missions: data!.missions.map((m) => (m.id === selected ? { ...m, steps: next } : m)) });
   }
+  function moveStep(items: string[], index: number, offset: -1 | 1) {
+    const next = [...items];
+    const [item] = next.splice(index, 1);
+    next.splice(index + offset, 0, item);
+    steps(next);
+  }
   async function request(save = false) {
+    if (pending) return;
+    const controller = new AbortController();
+    currentRequest.current = controller;
     setPending(true);
     setStatus("");
     try {
       const res = await fetch("/campus-api/" + (save ? "content" : "admin"), {
         method: save ? "PUT" : "GET",
         cache: "no-store",
+        signal: controller.signal,
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
         body: save ? JSON.stringify(data) : undefined,
       });
       if (!res.ok) {
         const info = (await res.json().catch(() => ({}))).detail;
         throw new Error(
-          typeof info === "string"
-            ? info
-            : Array.isArray(info)
-              ? info[0].msg
-              : "Campus API unavailable",
+          typeof info === "string" ? info : (info?.[0]?.msg ?? "Campus API unavailable"),
         );
       }
-      setData(await res.json());
+      const result = parseContent(await res.json());
+      if (controller.signal.aborted) return;
+      setData(result);
       setStatus(save ? "Changes published" : "");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Connection failed");
+      if (!controller.signal.aborted)
+        setStatus(error instanceof Error ? error.message : "Connection failed");
     } finally {
-      setPending(false);
+      if (currentRequest.current === controller) {
+        currentRequest.current = null;
+        setPending(false);
+      }
     }
   }
   const item = (id: string, name: string, icon: React.ReactNode) => (
@@ -81,6 +94,9 @@ export default function Admin() {
           <button
             aria-label="Sign out"
             onClick={() => {
+              currentRequest.current?.abort();
+              currentRequest.current = null;
+              setPending(false);
               setData(undefined);
               setKey("");
               setStatus("");
@@ -125,6 +141,7 @@ export default function Admin() {
             <h2>Missions</h2>
             {data.missions.map((m) => item(m.id, m.name, <Flag />))}
             <button
+              disabled={pending}
               onClick={() => {
                 const id = "tour-" + crypto.randomUUID();
                 edit({
@@ -201,12 +218,7 @@ export default function Admin() {
                         className="ml-auto"
                         aria-label="Move up"
                         disabled={!i}
-                        onClick={() => {
-                          const a = [...mission.steps];
-                          a.splice(i, 1);
-                          a.splice(i - 1, 0, s);
-                          steps(a);
-                        }}
+                        onClick={() => moveStep(mission.steps, i, -1)}
                       >
                         <ChevronUp />
                       </button>
@@ -214,12 +226,7 @@ export default function Admin() {
                         type="button"
                         aria-label="Move down"
                         disabled={i === mission.steps.length - 1}
-                        onClick={() => {
-                          const a = [...mission.steps];
-                          a.splice(i, 1);
-                          a.splice(i + 1, 0, s);
-                          steps(a);
-                        }}
+                        onClick={() => moveStep(mission.steps, i, 1)}
                       >
                         <ChevronDown />
                       </button>

@@ -116,7 +116,7 @@ def clip(model, name, duration, steps, *, moving=False, run=False, turn=0, greet
         rotate("Neck", -0.032 * int(moving), -0.047 * cycle + 0.08 * lean)
         rotate(
             "Head",
-            0.028 * breath - 0.085 * int(run) + wave * (0.046 + 0.046 * sin(2*a)),
+            0.028 * breath - 0.085 * int(run) + wave * (0.046 + 0.046 * sin(2 * a)),
             -0.073 * cycle + 0.095 * breath + 0.19 * lean,
             0.025 * breath + 0.043 * wave + 0.041 * lean,
         )

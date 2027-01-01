@@ -63,7 +63,15 @@ class Model:
         if uv is None:
             uv = np.stack(np.meshgrid(np.linspace(0, 1, n), np.linspace(1, 0, m)), -1)
         tint = color(xyz) if callable(color) else color
-        self.indexed(part, xyz.reshape(-1, 3), faces, weights, tint, uv.reshape(-1, 2), n if wrap else 0)
+        self.indexed(
+            part,
+            xyz.reshape(-1, 3),
+            faces,
+            weights,
+            tint,
+            uv.reshape(-1, 2),
+            n if wrap else 0,
+        )
 
     def indexed(self, part, p, faces, weights, color, uv, seam=0):
         a, b, c = p[faces].transpose(1, 0, 2)
@@ -140,7 +148,10 @@ class Model:
             # Shade the roots, overlapping edges and fine ridges of each lock.
             ridges = 0.97 + 0.03 * np.cos(4 * angle.T + 0.5 * t[:, None])
             sheen = 0.88 + 0.12 * np.sin(np.pi * t)
-            color = np.array(list(bytes.fromhex(color))) * (sheen[:, None] * ridges)[..., None]
+            color = (
+                np.array(list(bytes.fromhex(color)))
+                * (sheen[:, None] * ridges)[..., None]
+            )
         self.surface(part, xyz, weights, color, wrap=True)
 
     def save(self, filename):

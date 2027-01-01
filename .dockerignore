@@ -3,9 +3,10 @@
 !uv.lock
 !api
 !api/**
+api/tests
 !packages
 !packages/world
-!packages/world/**
+!packages/world/*.json
 !alembic.ini
 **/__pycache__
 **/*.pyc

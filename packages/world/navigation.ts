@@ -114,8 +114,9 @@ export function clear(a: Point, b: Point, blocks: Rect[], r = 0.32, allowGrazing
         u = (d + h) / v;
       lo = Math.max(lo, Math.min(t, u));
       hi = Math.min(hi, Math.max(t, u));
+      if (lo > hi) return true;
     }
-    return lo > hi;
+    return false;
   });
 }
 export function route(map: Layout, from: Point, id: string): Point[] {
@@ -130,17 +131,24 @@ export function route(map: Layout, from: Point, id: string): Point[] {
     from[1] > bottom
   )
     return [];
-  const nodes = [...map.nodes],
-    edges = [...map.edges],
-    blocks = colliders(map);
+  const { nodes, edges } = map;
+  const blocks = colliders(map);
   if (blocks.some((b) => inside(from, b))) return [];
 
   // An obstacle may hide the perpendicular projection while an endpoint is visible.
-  const options = edges
-    .flatMap(([i, j]) =>
-      [project(from, nodes[i], nodes[j]), nodes[i], nodes[j]].map((p) => ({ i, j, p })),
-    )
-    .sort((a, b) => distance(from, a.p) - distance(from, b.p));
+  // Keep the original edge order for ties, testing shared endpoints just once.
+  const options: { i: number; j: number; p: Point; distance: number }[] = [];
+  const endpoints = new Set<number>();
+  for (const [i, j] of edges) {
+    const p = project(from, nodes[i], nodes[j]);
+    options.push({ i, j, p, distance: distance(from, p) });
+    for (const index of [i, j]) {
+      if (endpoints.has(index)) continue;
+      endpoints.add(index);
+      options.push({ i, j, p: nodes[index], distance: distance(from, nodes[index]) });
+    }
+  }
+  options.sort((a, b) => a.distance - b.distance);
   let near = options.find((s) => clear(from, s.p, blocks, 0.26, true));
   let via: Point[] = [];
   if (!near) {
@@ -167,28 +175,34 @@ export function route(map: Layout, from: Point, id: string): Point[] {
     }
   }
   if (!near) return [];
-  const start = nodes.push(near.p) - 1;
-  edges.push([start, near.i], [start, near.j]);
-  const cost = nodes.map(() => Infinity),
+  // A* only needs the current node's neighbors. The temporary start is local
+  // to this search, so free walks and simultaneous routes never edit the map.
+  const points = [...nodes, near.p];
+  const start = nodes.length;
+  const neighbors = nodes.map(() => [] as number[]);
+  for (const [a, b] of edges) {
+    neighbors[a].push(b);
+    neighbors[b].push(a);
+  }
+  neighbors.push([near.i, near.j]);
+  const cost = points.map(() => Infinity),
     parent: number[] = [],
     open = new Set([start]);
   cost[start] = 0;
-  const estimate = (i: number) => cost[i] + distance(nodes[i], nodes[goal]);
+  const estimate = (i: number) => cost[i] + distance(points[i], points[goal]);
   while (open.size) {
     let cur = [...open].reduce((a, b) => (estimate(a) < estimate(b) ? a : b));
     if (cur === goal) {
       const path: Point[] = [];
       while (cur !== undefined) {
-        path.unshift(nodes[cur]);
+        path.unshift(points[cur]);
         cur = parent[cur];
       }
       return [from, ...via, ...path].filter((p, i, a) => !i || distance(p, a[i - 1]) > 0.01);
     }
     open.delete(cur);
-    for (const [a, b] of edges) {
-      if (cur !== a && cur !== b) continue;
-      const next = cur === a ? b : a,
-        g = cost[cur] + distance(nodes[cur], nodes[next]);
+    for (const next of neighbors[cur]) {
+      const g = cost[cur] + distance(points[cur], points[next]);
       if (g < cost[next]) {
         parent[next] = cur;
         cost[next] = g;
@@ -241,5 +255,7 @@ export function pointRoute(map: Layout, from: Point, goal: Point): Point[] {
   return result;
 }
 export function lengthOf(path: Point[]) {
-  return path.slice(1).reduce((d, p, i) => d + distance(p, path[i]), 0);
+  let length = 0;
+  for (let i = 1; i < path.length; i++) length += distance(path[i - 1], path[i]);
+  return length;
 }

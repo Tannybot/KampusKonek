@@ -3,7 +3,8 @@ import { Component, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { change, editCharacter, ids, open, restore, useGame, type Content } from "@/lib/game";
+import { change, editCharacter, open, restore, useGame } from "@/lib/game";
+import { parseContent } from "@/lib/content";
 import Creator from "@/components/Creator";
 import { controls } from "@/lib/controller";
 import { timing } from "@/lib/motion";
@@ -32,23 +33,18 @@ function Explorer() {
     ready = useGame((s) => s.ready),
     panel = useGame((s) => s.panel);
   const reduced = useReducedMotion();
-  const { data } = useQuery<Content>({
+  const { data } = useQuery({
     queryKey: ["content"],
     retry: false,
     staleTime: 30000,
-    queryFn: async () => {
-      const res = await fetch("/campus-api/content");
-      if (!res.ok) throw new Error();
-      return res.json();
+    queryFn: async ({ signal }) => {
+      const res = await fetch("/campus-api/content", { signal });
+      if (!res.ok) throw new Error("Campus API unavailable");
+      return parseContent(await res.json());
     },
   });
   useEffect(() => {
-    if (
-      data?.articles?.length &&
-      data.places.length === ids.length &&
-      data.places.every((p) => ids.includes(p.id))
-    )
-      change({ content: data });
+    if (data) change({ content: data });
   }, [data]);
   useEffect(() => {
     restore();

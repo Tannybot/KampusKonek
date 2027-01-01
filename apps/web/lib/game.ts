@@ -1,14 +1,12 @@
 import { create } from "zustand";
 import { restoreCharacter, type Character } from "./character";
 import layout from "@world/layout.json";
-import seed from "@world/content.json";
-import articles from "@world/handbook.json";
+import { content, ids, isGuide, targets, type Content } from "./content";
 import { aroundGuides, clear, distance, pointRoute, route, type Point } from "@world/navigation";
 import { tryStamp, type Stamps } from "./passport";
+import { walls } from "@/scene/obstacles";
 
-const content = { ...seed, articles };
-export type Place = (typeof content.places)[number];
-export type Content = typeof content;
+export { ids, isGuide, targets };
 export type Panel =
   | "map"
   | "menu"
@@ -21,12 +19,10 @@ export type Panel =
   | "search"
   | null;
 export type Quality = "Auto" | "Low" | "High";
-export const targets = layout.targets as Record<string, number>;
 export const at = (id: string) => layout.nodes[targets[id]];
-export const ids = Object.keys(targets);
-const walls = layout.buildings.map((b) => b.rect);
-const guideIds = new Set(layout.guides.map(({ id }) => id));
-export const isGuide = (id: string) => guideIds.has(id);
+const numbers = new Map(ids.filter((id) => !isGuide(id)).map((id, i) => [id, i + 1]));
+export const planNumber = (id: string) => numbers.get(id) ?? 0;
+
 export const inRange = (p: Point, id: string) =>
   !!at(id) && distance(at(id), p) < (isGuide(id) ? 2.65 : 1.8) && clear(p, at(id), walls, 0.05);
 export function closest(p: Point) {
@@ -52,7 +48,6 @@ export function interact(expected?: string) {
   if (!id) notify("Move closer to a guide or campus stop.");
   return false;
 }
-export const planNumber = (id: string) => ids.filter((k) => !isGuide(k)).indexOf(id) + 1;
 export const travelTime = (units: number) => {
   const secs = Math.max(1, Math.ceil(units / 4.5));
   return secs < 60 ? secs + "s" : Math.floor(secs / 60) + "m " + (secs % 60) + "s";
@@ -80,10 +75,10 @@ export function resetCamera() {
   input.pitch = 0.2;
   input.zoom = 5.05;
 }
-export const storageKey = "kk-" + layout.id;
+const storageKey = "kk-" + layout.id;
 export type View = "walk" | "map" | "aerial";
-export type CameraCommand = "in" | "out" | "fit" | "align" | "rotate" | "focus" | "tilt";
-export interface Game {
+type CameraCommand = "in" | "out" | "fit" | "align" | "rotate" | "focus" | "tilt";
+interface Game {
   view: View;
   arrival: boolean;
   cameraRequest?: { command: CameraCommand; target?: string };
@@ -244,7 +239,9 @@ export function details(id: string) {
   change({ selected: id });
   open("place");
 }
+let pendingRoute: AbortController | undefined;
 export function stop() {
+  pendingRoute?.abort();
   change({ destination: "", path: [], walking: false });
 }
 export function enterGate() {
@@ -262,6 +259,7 @@ export function walkTo(point: Point) {
   if (distance(position, point) < 0.18) return stop();
   const path = aroundGuides(pointRoute(layout, position, point), layout.guides);
   if (path.length < 2) return notify("Choose open ground inside campus.", "warning");
+  pendingRoute?.abort();
   change({ arrival: false, destination: "", path, walking: true, toast: "" });
 }
 export function cameraCommand(command: CameraCommand, target?: string) {
@@ -318,8 +316,10 @@ export function navigate(id: string, walking = false) {
   change({ destination: id, path, walking });
   open(null);
   // A network response must never rewind a player already in motion.
+  pendingRoute?.abort();
   const controller = new AbortController(),
     timeout = setTimeout(() => controller.abort(), 2400);
+  pendingRoute = controller;
   fetch("/campus-api/route", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -327,15 +327,27 @@ export function navigate(id: string, walking = false) {
     body: JSON.stringify({ origin: position, destination: id }),
   })
     .then(async (res) => {
-      if (!res.ok) return;
+      if (!res.ok || read().path !== path) return;
       const data = await res.json();
-      if (read().path === path && data.layout === layout.id && data.path.length > 1) {
-        const adjusted = aroundGuides(data.path, layout.guides, id);
-        if (adjusted.length > 1) change({ path: adjusted });
-      }
+      const points: Point[] = data?.path;
+      if (
+        read().path !== path ||
+        data?.layout !== layout.id ||
+        !Array.isArray(points) ||
+        points.length < 2 ||
+        !points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) ||
+        distance(points[0], position) > 0.01 ||
+        distance(points.at(-1)!, at(id)) > 0.01
+      )
+        return;
+      const adjusted = aroundGuides(points, layout.guides, id);
+      if (adjusted.length > 1) change({ path: adjusted });
     })
     .catch(() => {})
-    .finally(() => clearTimeout(timeout));
+    .finally(() => {
+      clearTimeout(timeout);
+      if (pendingRoute === controller) pendingRoute = undefined;
+    });
 }
 export function respawn() {
   input.reset++;

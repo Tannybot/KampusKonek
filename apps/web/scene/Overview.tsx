@@ -6,16 +6,16 @@ import * as T from "three";
 import layout from "@world/layout.json";
 import { PlaceIcon } from "@/components/Icons";
 import seed from "@world/content.json";
-const originalNames = new Map(seed.places.map((p) => [p.id, p.name]));
 import { at, change, details, isGuide, read, switchView, useGame, targets } from "@/lib/game";
 import { miniature, roofHeight } from "./miniature";
-import { useSeal } from "./materials";
+import { disposeTree, useSeal } from "./materials";
 import { gatewayAnchor, streetZ, portalX } from "./entrance";
 import { site, frontHeight, wingEave, wingRise } from "./site";
-import { disposeTree } from "./scenery";
 import { Portrait } from "@/components/Portrait";
 import { useHudLayout } from "./useHudLayout";
 
+const originalNames = new Map(seed.places.map((p) => [p.id, p.name]));
+const guideIds = layout.guides.map((g) => g.id);
 const aliases: Record<string, string> = {
   "student-west": "Student Center",
   "student-east": "Student Center",
@@ -187,14 +187,6 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
   );
   useEffect(() => () => disposeTree(world), [world]);
   useEffect(() => {
-    const onLost = (e: Event) => {
-      e.preventDefault();
-      change({ flat: true, unavailable: true });
-    };
-    gl.domElement.addEventListener("webglcontextlost", onLost);
-    return () => gl.domElement.removeEventListener("webglcontextlost", onLost);
-  }, [gl]);
-  useEffect(() => {
     rig.invalidate = invalidate;
     rig.pick = (x, y) => {
       const ray = new T.Raycaster();
@@ -315,9 +307,9 @@ function Scene({ rig, low }: { rig: Rig; low: boolean }) {
         destination,
         "entrance",
         "you",
-        ...(p.zoom > 1.42 ? layout.guides.map((a) => a.id) : []),
+        ...(p.zoom > 1.42 ? guideIds : []),
         ...priorities,
-        ...layout.guides.map((a) => a.id),
+        ...guideIds,
       ]),
     ];
     for (const id of order) {

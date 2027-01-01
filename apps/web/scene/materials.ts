@@ -28,3 +28,19 @@ export function useSeal() {
   texture.userData.shared = true;
   return texture;
 }
+
+// The two views share loader textures, but own their generated scene resources.
+export function disposeTree(root: T.Object3D) {
+  const resources = new Set<T.BufferGeometry | T.Material | T.Texture | T.InstancedMesh>();
+  root.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return;
+    resources.add(o.geometry);
+    const materials = Array.isArray(o.material) ? o.material : [o.material];
+    for (const material of materials) {
+      resources.add(material);
+      if (material.map && !material.map.userData.shared) resources.add(material.map);
+    }
+    if (o instanceof T.InstancedMesh) resources.add(o);
+  });
+  resources.forEach((r) => r.dispose());
+}

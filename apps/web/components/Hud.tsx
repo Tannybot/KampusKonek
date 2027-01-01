@@ -11,6 +11,7 @@ import {
   Footprints,
   Map,
   Maximize,
+  Menu,
   Minimize,
   Mouse,
   Navigation,
@@ -18,6 +19,7 @@ import {
   Play,
   Search,
   Settings2,
+  Users,
   BookMarked,
   X,
 } from "@/components/Icons";
@@ -41,7 +43,6 @@ import { lengthOf } from "@world/navigation";
 import { stampKey } from "@/lib/passport";
 import CampusMap from "./Map";
 import ExplorerTools, { Modes, Toast } from "./ExplorerTools";
-import { Menu, Users } from "@/components/Icons";
 
 function Compass() {
   const yaw = useGame((g) => g.yaw);

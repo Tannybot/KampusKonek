@@ -1,8 +1,7 @@
 import { personalities } from "@/lib/character";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import layout from "@world/layout.json";
-import { lengthOf, route } from "@world/navigation";
+import { lengthOf } from "@world/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,8 +17,8 @@ import {
   X,
 } from "@/components/Icons";
 import {
-  active,
   answerChallenge,
+  campusRoute,
   change,
   details,
   inRange,
@@ -183,7 +182,7 @@ function Checkpoints({ page, start }: { page: Page; start: boolean }) {
   const place = content.places.find((p) => p.id === next);
   const here = next && inRange(position, next);
   const path = useMemo(
-    () => (next && !here ? route(layout, position, next) : []),
+    () => (next && !here ? campusRoute(position, next) : []),
     [here, next, position],
   );
   const list = useRef<HTMLDivElement>(null);
@@ -357,7 +356,7 @@ export default function Passport({
   const { pages, earned } = collection(content, visited, stamps);
   const current =
     pages.find((p) => p.mission.id === selected) ??
-    pages.find((p) => p.mission.id === active(game).mission.id) ??
+    pages.find((p) => p.mission.id === game.mission) ??
     pages[0];
   const [book, setBook] = useState(false);
   const index = pages.indexOf(current);

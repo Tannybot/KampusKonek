@@ -1,10 +1,12 @@
+from itertools import pairwise
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
 from api import main
-from api.navigation import LAYOUT, NODES, find_route, visible
+from api.navigation import GRAPH, LAYOUT, NODES, find_route, visible
 
 
 @pytest.fixture
@@ -19,11 +21,15 @@ def client(monkeypatch):
 
 
 def test_route(client):
-    res = client.post("/route", json={"origin": LAYOUT["spawn"], "destination": "library"})
+    res = client.post(
+        "/route", json={"origin": LAYOUT["spawn"], "destination": "library"}
+    )
     assert res.json()["path"][-1] == [-4.5, -1.5]
     for p in ([700, 1], [-4, -20], [49, -70]):
         assert (
-            client.post("/route", json={"origin": p, "destination": "ronie"}).status_code
+            client.post(
+                "/route", json={"origin": p, "destination": "ronie"}
+            ).status_code
             == 422
         )
     assert (
@@ -37,7 +43,27 @@ def test_all_pairs():
         for key, target in LAYOUT["targets"].items():
             path = find_route(pos, key)
             assert path[-1] == NODES[target]
-            assert all(visible(a, b) for a, b in zip(path, path[1:]))
+            assert all(visible(a, b) for a, b in pairwise(path))
+
+
+def test_route_preserves_shared_graph():
+    edges = dict(GRAPH.edges.items())
+    nodes = set(GRAPH)
+    for origin in (NODES[0], (-0.45, 68), (19, 25.45)):
+        assert (
+            find_route(origin, "registrar")[-1] == NODES[LAYOUT["targets"]["registrar"]]
+        )
+    assert set(GRAPH) == nodes
+    assert dict(GRAPH.edges.items()) == edges
+
+
+def test_missing_content(client, monkeypatch):
+    monkeypatch.setattr(main, "CONTENT_ID", -1)
+    assert not client.get("/health").json()["ready"]
+    assert client.get("/content").status_code == 503
+    assert client.get("/admin").status_code == 401
+    headers = {"Authorization": "Bearer unit-test"}
+    assert client.get("/admin", headers=headers).status_code == 503
 
 
 def test_edit(client, monkeypatch):

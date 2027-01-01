@@ -139,16 +139,6 @@ export const UsersRound = glyph(
   "M8 8a4 4 0 1 1 8 0 4 4 0 1 1-8 0ZM5 21q0-6 7-6t7 6ZM5 6q-5 3 0 6m14-6q5 3 0 6M2 18l1-2m19 2-1-2",
   "M5 21q0-6 7-6t7 6Z",
 );
-export const Palette = glyph(
-  "M12 2a10 10 0 1 0 0 20c7 0-1-7 5-7 8 0 5-13-5-13ZM7 10v.3m4-4v.3m5 2v.3M7 15v.3",
-  "M3 8q0 11 12 10-1 6-8 2-6-3-4-12Z",
-  "M13 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z",
-);
-export const Leaf = glyph(
-  "M5 18Q-1 5 14 5q4 0 6-3 4 20-13 17m-4 3 12-12m-6 6v-5",
-  "M5 18Q-1 5 14 5l6-3Q9 13 5 18Z",
-  "M2 2q6 0 6 5-6 0-6-5Z",
-);
 export const Dices = glyph(
   "M3 10h11v11H3ZM6 13h.1m5 5h.1M8 6l5-4 9 8-5 5m-3-8h.1",
   "M3 10h11v11H3Z",

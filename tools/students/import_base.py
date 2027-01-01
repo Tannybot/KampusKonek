@@ -39,8 +39,13 @@ def extract(path):
     # Open the front for new facial topology, leaving the jaw, ears and neck.
     head, skull = section(v, f[(y > 5.72) & (z < 0.96)])
     arm, sleeve = section(v, f[(x > 2.2) & (y > 1) & (y < 4.55)])
-    np.savez_compressed(Path(__file__).with_name("hm08.npz"),
-                        head=head, skull=skull, arm=arm, sleeve=sleeve)
+    np.savez_compressed(
+        Path(__file__).with_name("hm08.npz"),
+        head=head,
+        skull=skull,
+        arm=arm,
+        sleeve=sleeve,
+    )
 
 
 if __name__ == "__main__":

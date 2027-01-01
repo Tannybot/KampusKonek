@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
-from sqlalchemy import JSON, Integer, create_engine, update
+from sqlalchemy import JSON, Integer, create_engine, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from .navigation import DATA, LAYOUT, find_route
@@ -32,6 +32,10 @@ class Campus(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     revision: Mapped[int]
     data: Mapped[dict] = mapped_column(JSON)
+
+
+def has_content(db: Session) -> bool:
+    return db.scalar(select(Campus.id).where(Campus.id == CONTENT_ID)) is not None
 
 
 class Model(BaseModel):
@@ -80,7 +84,10 @@ class Content(Model):
         keys = set(LAYOUT["targets"])
         if len(self.places) != len(keys) or {p.id for p in self.places} != keys:
             raise ValueError("Each map stop must have exactly one listing")
-        if len(self.articles) != len(ARTICLE_IDS) or {a.id for a in self.articles} != ARTICLE_IDS:
+        if (
+            len(self.articles) != len(ARTICLE_IDS)
+            or {a.id for a in self.articles} != ARTICLE_IDS
+        ):
             raise ValueError("Each student guide topic must appear once")
         mission_ids = {m.id for m in self.missions}
         if len(mission_ids) != len(self.missions) or mission_ids & (keys | ARTICLE_IDS):
@@ -104,7 +111,7 @@ async def lifespan(app: FastAPI):
     if engine.dialect.name == "sqlite":
         Base.metadata.create_all(engine)
     with Session(engine) as db:
-        if not db.get(Campus, CONTENT_ID):
+        if not has_content(db):
             seed = Content(
                 revision=1,
                 articles=ARTICLES,
@@ -120,8 +127,10 @@ async def lifespan(app: FastAPI):
                 )
             )
             db.commit()
-    yield
-    engine.dispose()
+    try:
+        yield
+    finally:
+        engine.dispose()
 
 
 app = FastAPI(title="KampusKonek", lifespan=lifespan)
@@ -143,13 +152,15 @@ def require_admin(
 @app.get("/health")
 def health():
     with Session(engine) as db:
-        return {"ready": bool(db.get(Campus, CONTENT_ID)), "layout": LAYOUT["id"]}
+        return {"ready": has_content(db), "layout": LAYOUT["id"]}
 
 
 @app.get("/content", response_model=Content, response_model_exclude_none=True)
 def content():
     with Session(engine) as db:
         record = db.get(Campus, CONTENT_ID)
+        if record is None:
+            raise HTTPException(503, "Campus content unavailable")
         # Layouts published before articles were editable use the bundled guide.
         return {"revision": record.revision, "articles": ARTICLES, **record.data}
 

@@ -76,6 +76,7 @@ const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function controls(flat: boolean) {
   [actor.x, actor.z] = read().position;
   if (read().arrival) actor.angle = 0;
+  const movingView = flat || read().view === "walk";
   let last = performance.now(),
     published = 0,
     frame = 0,
@@ -85,8 +86,8 @@ export function controls(flat: boolean) {
     vx = 0,
     vz = 0,
     cruise = 0,
-    pressed = !!gamepad()?.buttons[0]?.pressed;
-  if (!flat && read().view === "walk")
+    pressed = movingView && !!gamepad()?.buttons[0]?.pressed;
+  if (!flat && movingView)
     physics()
       .then((w) => {
         if (cancelled) w.dispose();
@@ -310,7 +311,9 @@ export function controls(flat: boolean) {
       }
     }
   }
-  frame = requestAnimationFrame(tick);
+  // The overview cameras render on demand. Keep their shortcuts active
+  // without running a second animation loop to poll the movement controls.
+  if (movingView) frame = requestAnimationFrame(tick);
   return () => {
     cancelled = true;
     world?.dispose();

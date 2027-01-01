@@ -1,4 +1,4 @@
-import type { Content } from "./game";
+import type { Content } from "./content";
 
 export type Mission = Content["missions"][number];
 export type Stamps = Record<string, number>;

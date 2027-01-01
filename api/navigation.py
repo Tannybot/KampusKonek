@@ -17,13 +17,13 @@ for a, b in LAYOUT["edges"]:
 
 
 def visible(p, q):
+    dx, dz = q[0] - p[0], q[1] - p[1]
     for rect in RECTS:
         # Allow a player grazing a corner to move away, never through the wall.
         gap = max(abs(p[0] - rect[0]) - rect[2] / 2, abs(p[1] - rect[1]) - rect[3] / 2)
         margin = min(0.26, max(0.0, gap - 1e-6))
         lo, hi = 0.0, 1.0
-        for axis in (0, 1):
-            delta = q[axis] - p[axis]
+        for axis, delta in enumerate((dx, dz)):
             offset = rect[axis] - p[axis]
             padding = rect[axis + 2] / 2 + margin
             if delta == 0:
@@ -33,9 +33,10 @@ def visible(p, q):
             t = (offset - padding) / delta
             u = (offset + padding) / delta
             lo, hi = max(lo, min(t, u)), min(hi, max(t, u))
+            if lo > hi:
+                break
         else:
-            if lo <= hi:
-                return False
+            return False
     return True
 
 
@@ -64,10 +65,15 @@ def find_route(origin, destination):
         raise ValueError("Origin inside an obstacle")
     end = NODES[LAYOUT["targets"][destination]]
     options = []
+    endpoints = set()
     for i, j in LAYOUT["edges"]:
         a, b = NODES[i], NODES[j]
-        for p in (project(origin, a, b), a, b):
-            options.append((dist(origin, p), a, b, p))
+        p = project(origin, a, b)
+        options.append((dist(origin, p), a, b, p))
+        for node in (a, b):
+            if node not in endpoints:
+                endpoints.add(node)
+                options.append((dist(origin, node), a, b, node))
     options.sort(key=lambda entry: entry[0])
 
     def attachment(pos):
@@ -87,15 +93,23 @@ def find_route(origin, destination):
                 and top + 0.4 <= corner[1] <= bottom - 0.4
             ):
                 continue
-            if on_site(corner) and visible(origin, corner) and (match := attachment(corner)):
+            if (
+                on_site(corner)
+                and visible(origin, corner)
+                and (match := attachment(corner))
+            ):
                 via.append(corner)
                 break
     if not match:
         raise ValueError("No visible path from this point")
     _, a, b, start = match
-    graph = GRAPH.copy()
-    for node in (a, b):
-        graph.add_edge(start, node, weight=dist(start, node))
+    # Only an interior projection needs a temporary node. Never mutate the
+    # graph shared by concurrent requests.
+    graph = GRAPH
+    if start != a and start != b:
+        graph = GRAPH.copy()
+        for node in (a, b):
+            graph.add_edge(start, node, weight=dist(start, node))
     path = [origin, *via]
     for point in nx.astar_path(graph, start, end, heuristic=dist):
         if dist(path[-1], point) > 0.01:

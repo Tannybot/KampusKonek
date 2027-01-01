@@ -116,7 +116,7 @@ def upgrade():
             "ON CONFLICT (layout, stop) DO NOTHING"
         ),
         [
-            dict(layout=PLAN, stop=stop, l=l, t=t, r=r, b=b)
+            {"layout": PLAN, "stop": stop, "l": l, "t": t, "r": r, "b": b}
             for stop, l, t, r, b in FOOTPRINTS
         ],
     )

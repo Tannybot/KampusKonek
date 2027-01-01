@@ -99,6 +99,8 @@ The graphics setting controls detail and resolution. Automatic mode reduces them
 
 The Expo project has its own dependency lock so its React version matches the native runtime. The WebView uses the same responsive client and API as the browser. It needs a reachable web server.
 
+The mobile package overrides PostCSS for Expo Metro and semver for React Native Worklets. These pins address npm advisories while keeping Expo 54. Recheck them when upgrading either parent package and verify both platform exports before removing them.
+
 ```powershell
 npm --prefix apps/mobile ci
 npm run mobile

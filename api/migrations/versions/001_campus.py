@@ -34,14 +34,14 @@ def upgrade():
                 sa.text(
                     "INSERT INTO campus_footprints VALUES (:layout,:stop,ST_MakeEnvelope(:l,:t,:r,:b,0))"
                 ),
-                dict(
-                    layout=layout["id"],
-                    stop=building["id"],
-                    l=x - w / 2,
-                    t=z - d / 2,
-                    r=x + w / 2,
-                    b=z + d / 2,
-                ),
+                {
+                    "layout": layout["id"],
+                    "stop": building["id"],
+                    "l": x - w / 2,
+                    "t": z - d / 2,
+                    "r": x + w / 2,
+                    "b": z + d / 2,
+                },
             )
 
 

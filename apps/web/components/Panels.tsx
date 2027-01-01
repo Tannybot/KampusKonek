@@ -1,16 +1,23 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Passport from "./Passport";
 import { PassportStamp } from "./PassportStamp";
 import { progress } from "@/lib/passport";
 import { timing } from "@/lib/motion";
 import { Portrait } from "./Portrait";
 import { guideOrder, looks } from "@/lib/guides";
-import { BookOpen, Map, Settings2, Users, Compass, View, School, Wave, CircleCheck } from "./Icons";
-import { editCharacter, locate, switchView } from "@/lib/game";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion, useIsPresent, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
+  BookOpen,
+  CircleCheck,
+  Compass,
+  Map,
+  School,
+  Settings2,
+  Users,
+  View,
+  Wave,
   RotateCw,
   Tags,
   UserRoundPen,
@@ -34,12 +41,14 @@ import {
   change,
   inRange,
   details,
+  editCharacter,
   isGuide,
+  locate,
   navigate,
   open,
-  read,
   respawn,
   save,
+  switchView,
   trackMission,
   useGame,
   type Panel,
@@ -237,7 +246,10 @@ function Place({ passport }: { passport: (id: string) => void }) {
   const place = content.places.find((p) => p.id === selected)!;
   const here = inRange(position, selected);
   const [discovery] = useState(here && g.tone === "success" ? g.toast : "");
-  const path = campusRoute(position, selected);
+  const path = useMemo(
+    () => (here ? [] : campusRoute(position, selected)),
+    [here, position, selected],
+  );
   const { mission, next } = active(g);
   const [checkpoint, ...shared] = here
     ? [mission, ...content.missions.filter((m) => m !== mission)].filter(
@@ -417,8 +429,9 @@ export default function Panels({ panel }: { panel: NonNullable<Panel> }) {
   const Icon = panel === "place" && isGuide(selected) ? Wave : symbols[panel];
   const [previous, setPrevious] = useState<Panel>(null);
   const [page, setPage] = useState("");
-  const name =
-    panel === "place" ? read().content.places.find((p) => p.id === selected)?.name : titles[panel];
+  const name = useGame((g) =>
+    panel === "place" ? g.content.places.find((p) => p.id === selected)?.name : titles[panel],
+  );
   const wide = panel === "map";
   return (
     <Dialog.Root

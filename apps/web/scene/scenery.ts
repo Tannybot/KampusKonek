@@ -645,15 +645,3 @@ export function makeCampus(low: boolean, seal: T.Texture) {
   }
   return world;
 }
-export function disposeTree(root: T.Object3D) {
-  const resources = new Set<T.BufferGeometry | T.Material | T.Texture | T.InstancedMesh>();
-  root.traverse((o) => {
-    if (o instanceof T.Mesh) {
-      resources.add(o.geometry);
-      resources.add(o.material);
-      if (o.material.map && !o.material.map.userData.shared) resources.add(o.material.map);
-      if (o instanceof T.InstancedMesh) resources.add(o);
-    }
-  });
-  resources.forEach((r) => r.dispose());
-}

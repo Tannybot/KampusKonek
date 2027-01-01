@@ -130,12 +130,15 @@ def top(m, female, part="Cloth", casual=None):
                 (1.115, s * 0.222, -0.005, 0.052, 0.057),
             ] + sleeve[2:]
         name = "Cloth_Sleeves" if casual == 0 else part
+
         def cuffs(xyz):
             x, y, z = np.moveaxis(xyz, -1, 0)
             edge = np.exp(-(((y - 1.226) / 0.005) ** 2))
             occlusion = smooth(abs(x), 0.211, 0.164) * smooth(y, 1.40, 1.33)
             fold = smooth(y, 1.39, 1.32) * np.sin(66 * y + 31 * z)
-            return [245, 249, 255] - (0.1 * edge + 0.16 * occlusion + 0.025 * fold)[..., None] * [240, 200, 160]
+            return [245, 249, 255] - (0.1 * edge + 0.16 * occlusion + 0.025 * fold)[
+                ..., None
+            ] * [240, 200, 160]
 
         m.loft(name, sleeve, w, cuffs, n=24)
         if blouse:
@@ -235,7 +238,9 @@ def insignia(m, female, front):
             (0.112, 0.148, WHITE),
             (0.148, 1, GREEN),
         ]:
-            u, v = np.meshgrid(np.linspace(-1, 1, 9), np.linspace(0, 1, 18 if hi == 1 else 3))
+            u, v = np.meshgrid(
+                np.linspace(-1, 1, 9), np.linspace(0, 1, 18 if hi == 1 else 3)
+            )
             t = lo + (hi - lo) * v
             x = u * (0.048 - 0.033 * t)
             y = 1.014 + 0.366 * t + 0.036 * abs(u) * (1 - t)

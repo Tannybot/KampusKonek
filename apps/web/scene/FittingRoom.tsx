@@ -4,9 +4,8 @@ import { Shadow, type ShadowType } from "@react-three/drei/core/Shadow";
 import { memo, useRef, useEffect, useMemo, type RefObject } from "react";
 import { useReducedMotion } from "motion/react";
 import * as T from "three";
-import type { Character } from "@/lib/character";
+import { proportions, type Character } from "@/lib/character";
 import { useStudent } from "./student";
-import { proportions } from "@/lib/character";
 
 type PreviewProps = {
   onReady: () => void;

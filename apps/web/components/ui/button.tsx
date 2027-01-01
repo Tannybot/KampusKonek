@@ -1,13 +1,10 @@
-import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
-const variants = cva("action-button", {
-  variants: { variant: { default: "primary", secondary: "secondary" } },
-  defaultVariants: { variant: "default" },
-});
+
 export function Button({
   className,
-  variant,
+  variant = "default",
   ...props
-}: React.ComponentProps<"button"> & VariantProps<typeof variants>) {
-  return <button className={cn(variants({ variant }), className)} {...props} />;
+}: React.ComponentProps<"button"> & { variant?: "default" | "secondary" | null }) {
+  const style = variant === "default" ? "primary" : variant;
+  return <button className={cn("action-button", style, className)} {...props} />;
 }

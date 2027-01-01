@@ -23,9 +23,10 @@ import {
   read,
   useGame,
 } from "@/lib/game";
-import { disposeTree, makeCampus } from "./scenery";
+import { makeCampus } from "./scenery";
+import { walls } from "./obstacles";
 import { useStudent, useGuides, preloadGuides } from "./student";
-import { useSeal } from "./materials";
+import { disposeTree, useSeal } from "./materials";
 import { Portrait } from "@/components/Portrait";
 import { portalX, streetZ } from "./entrance";
 import { useHudLayout } from "./useHudLayout";
@@ -34,7 +35,6 @@ const guideIds = layout.guides.map((g) => g.id);
 // Walk is dynamically imported. Fetch both guide resources while the player
 // and campus textures load, using the same R3F cache as the creator.
 preloadGuides();
-const blocks = layout.buildings.map((b) => b.rect);
 const point = new T.Vector3();
 const shortest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 function Scene({
@@ -91,21 +91,13 @@ function Scene({
   const dummy = useMemo(() => new T.Object3D(), []);
   useEffect(() => {
     const canvas = gl.domElement;
-    const lost = (e: Event) => {
-      e.preventDefault();
-      change({ flat: true, unavailable: true });
-    };
     // A camera swipe is consumed by the world. Keep the browser from treating
     // it as a fling and using the next HUD tap to stop inertial scrolling.
     const swipe = (e: TouchEvent) => {
       if (e.cancelable) e.preventDefault();
     };
     canvas.addEventListener("touchmove", swipe, { passive: false });
-    canvas.addEventListener("webglcontextlost", lost);
-    return () => {
-      canvas.removeEventListener("touchmove", swipe);
-      canvas.removeEventListener("webglcontextlost", lost);
-    };
+    return () => canvas.removeEventListener("touchmove", swipe);
   }, [gl]);
   useEffect(() => () => disposeTree(campus), [campus]);
   useEffect(() => player.dispose, [player]);
@@ -157,7 +149,7 @@ function Scene({
       const facing = Math.atan2(gx - x, gz - z);
       const turn = shortest(facing - model.rig.rotation.y);
       model.rig.rotation.y += turn * (1 - Math.exp(-7 * step));
-      state.waving = range < (state.waving ? 7.8 : 7) && clear([x, z], at(id), blocks, 0.05);
+      state.waving = range < (state.waving ? 7.8 : 7) && clear([x, z], at(id), walls, 0.05);
       if (range < 3.6 && state.waving) {
         const offset = shortest(facing + Math.PI - angle);
         companion = at(id);
@@ -263,7 +255,7 @@ function Scene({
         Math.abs(point.x) < 0.95 &&
         Math.abs(point.y) < 0.78 &&
         (gate || d > (guide ? 1.2 : 1.8)) &&
-        clear([x, z], pos, blocks, 0.05);
+        clear([x, z], pos, walls, 0.05);
       if (!visible) {
         el.style.visibility = "hidden";
         continue;

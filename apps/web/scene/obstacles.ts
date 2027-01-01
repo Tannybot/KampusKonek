@@ -7,3 +7,4 @@ export const {
   posts: { points: posts },
 } = layout.props;
 export const obstacles = colliders(layout);
+export const walls = layout.buildings.map((b) => b.rect);

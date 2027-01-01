@@ -32,14 +32,20 @@ def arms(m, female, arm_weights):
         t = (local @ axis) / length
         if forearm:
             along = 0.254 * np.minimum(1, t) + size * length * np.maximum(0, t - 1)
-            x = 0.222 + 0.016 * t + 0.011 * smooth(t, 0.94, 1.4) - 0.016 * smooth(t, 1.43, 1.74)
+            x = (
+                0.222
+                + 0.016 * t
+                + 0.011 * smooth(t, 0.94, 1.4)
+                - 0.016 * smooth(t, 1.43, 1.74)
+            )
             z = -0.005 + 0.029 * np.minimum(1, t)
         else:
             along = 0.291 * t
             x = 0.222 + 0.031 * t
             z = -0.005 - 0.005 * t
-        return np.column_stack((x + size * (local @ across), 1.108 - along,
-                                z + size * (local @ front)))
+        return np.column_stack(
+            (x + size * (local @ across), 1.108 - along, z + size * (local @ front))
+        )
 
     # Carry the forearm's roll into the biceps without a twist at the elbow.
     lateral = unit(np.cross(thumb, lower))
@@ -58,8 +64,14 @@ def arms(m, female, arm_weights):
     shade = smooth(y, 1.15, 1.22)[:, None]
     tint = [255, 250, 246] - shade * [40, 47, 52]
     for s, side in SIDES:
-        m.indexed("Skin", points * [s, 1, 1], faces if s > 0 else faces[:, ::-1],
-                  arm_weights(side), tint, uv)
+        m.indexed(
+            "Skin",
+            points * [s, 1, 1],
+            faces if s > 0 else faces[:, ::-1],
+            arm_weights(side),
+            tint,
+            uv,
+        )
 
 
 def skull(m, female, front, skin):
@@ -68,11 +80,13 @@ def skull(m, female, front, skin):
     neck = smooth(y, 6.51, 6.03) * smooth(z, 0.94, 0.69)
     jaw = smooth(y, 6.96, 6.22)
     width = 0.122 - (0.013 if female else 0.004) * jaw
-    coords = np.column_stack((
-        x * width * (1 - 0.24 * neck),
-        1.5 + (y - 6.16) * 0.103 - 0.014 * neck,
-        (z - 0.55) * 0.105 + 0.029 * neck,
-    ))
+    coords = np.column_stack(
+        (
+            x * width * (1 - 0.24 * neck),
+            1.5 + (y - 6.16) * 0.103 - 0.014 * neck,
+            (z - 0.55) * 0.105 + 0.029 * neck,
+        )
+    )
     # Straighten the imported forward neck under the larger stylized jaw.
     height = coords[:, 1]
     neck_zone = smooth(y, 6.75, 6.2) * smooth(z, 0.98, 0.72)
@@ -96,17 +110,17 @@ def skull(m, female, front, skin):
     xy = center + disk * radii
     xy[:, 0] *= 1 - (0.17 if female else 0.1) * smooth(xy[:, 1], 1.59, 1.51)
     patch = np.column_stack((xy, front(*xy.T)))
-    coords[rim] = patch[:len(rim)]
-    indices = np.r_[rim, len(coords):len(coords) + len(disk) - len(rim)]
-    points = np.vstack((coords, patch[len(rim):]))
+    coords[rim] = patch[: len(rim)]
+    indices = np.r_[rim, len(coords) : len(coords) + len(disk) - len(rim)]
+    points = np.vstack((coords, patch[len(rim) :]))
     faces = np.vstack((triangles(SKULL), indices[Delaunay(disk).simplices]))
     # Relax the joint between the two edge flows and the lower neck.
-    a, b = np.vstack([faces[:, [i, (i+1)%3]] for i in range(3)]).T
+    a, b = np.vstack([faces[:, [i, (i + 1) % 3]] for i in range(3)]).T
     count = np.bincount(a, minlength=len(points))[:, None]
     strength = np.zeros(len(points))
     strength[np.unique(b[np.isin(a, rim)])] = 0.34
     strength[rim] = 0.6
-    strength[:len(coords)] = np.maximum(strength[:len(coords)], 0.4 * neck_zone)
+    strength[: len(coords)] = np.maximum(strength[: len(coords)], 0.4 * neck_zone)
     for _ in range(4):
         total = np.zeros_like(points)
         np.add.at(total, a, points[b])

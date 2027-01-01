@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
-import { useGame } from "@/lib/game";
+import { change, useGame } from "@/lib/game";
 
 const controlSelector =
   ":scope > :not(.stick-zone, .camera-tools), .joystick, .camera-tools > div";
@@ -10,6 +10,15 @@ const controlSelector =
 export function useHudLayout() {
   const ready = useGame((s) => s.ready);
   const { gl, size, invalidate } = useThree();
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      change({ flat: true, unavailable: true });
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+    return () => canvas.removeEventListener("webglcontextlost", onLost);
+  }, [gl]);
   const layout = useRef({
     controls: [] as DOMRect[],
     markers: new Map<Element, DOMRect>(),
